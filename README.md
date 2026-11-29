@@ -1,5 +1,9 @@
 # <img src="logo.png" alt="sspOffer Logo" width="50%">
 
+<!-- yarkr:badges:start -->
+[![Indexed on Yarkr](https://api.yarkr.com/functions/v1/api/api/v1/badges/repos/alvinxx1123/sspOffer-interview-assistant/version.svg)](https://yarkr.com/arks/alvinxx1123/sspoffer-interview-assistant)
+<!-- yarkr:badges:end -->
+
 **sspOffer 面经助手** · 互联网面试准备一站式平台  
 本地安装即用：桌面端一键启动 / `mvn spring-boot:run` 起 Web / `npm install -g sspoffer` 起 CLI
 
@@ -415,6 +419,40 @@ interview-assistant/
 | [UI/UX 优化方案](docs/ui-ux-optimization-plan.md) | 前端 UI 改造路线图 |
 
 ---
+
+<!-- yarkr:install:start -->
+## Install with Yarkr
+
+This repo is indexed on [Yarkr](https://yarkr.com/arks/alvinxx1123/sspoffer-interview-assistant) as the ark [alvinxx1123/sspoffer-interview-assistant](https://yarkr.com/arks/alvinxx1123/sspoffer-interview-assistant), so its skills install into Claude Code, Codex, Cursor and other agent harnesses with one command.
+
+### CLI
+
+Install the whole ark, which Yarkr keeps equal to this repo:
+
+```bash
+npx yarkr-cli sync alvinxx1123/sspoffer-interview-assistant
+```
+
+Or add individual skills:
+
+```bash
+npx yarkr-cli add skill:alvinxx1123/sspoffer-interview-assistant/experience-cleaning-skill
+npx yarkr-cli add skill:alvinxx1123/sspoffer-interview-assistant/history-comparison-skill
+npx yarkr-cli add skill:alvinxx1123/sspoffer-interview-assistant/internship-mastery-skill
+```
+
+No Node.js? `curl -fsSL https://yarkr.com/install.sh | sh` (macOS, Linux) or `irm https://yarkr.com/install.ps1 | iex` (Windows PowerShell) installs `yarkr` as a standalone binary; then type `yarkr` in place of `npx yarkr-cli`.
+
+### MCP
+
+Connect your agent to the ark over MCP:
+
+```bash
+npx yarkr-cli mcp add alvinxx1123/sspoffer-interview-assistant
+```
+
+Or point any MCP client at `https://api.yarkr.com/functions/v1/api/mcp/o/alvinxx1123/sspoffer-interview-assistant`.
+<!-- yarkr:install:end -->
 
 ## License
 
