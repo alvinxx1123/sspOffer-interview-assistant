@@ -2,6 +2,8 @@ package com.interview.assistant.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.interview.assistant.entity.McpApprovalRequest;
+import com.interview.assistant.repository.McpApprovalRequestRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -15,7 +17,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 
 /** MCP 高风险工具审批：绑定调用者、工具、参数摘要，审批后只能消费一次并在短时间后过期。 */
@@ -24,18 +25,23 @@ public class McpApprovalService {
 
     private static final long DEFAULT_TTL_MILLIS = 5 * 60_000L;
     private final McpAccessPolicyService accessPolicyService;
+    private final McpApprovalRequestRepository repository;
     private final LongSupplier nowMillis;
     private final long ttlMillis;
-    private final Map<String, Approval> approvals = new ConcurrentHashMap<>();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
-    public McpApprovalService(McpAccessPolicyService accessPolicyService) {
-        this(accessPolicyService, System::currentTimeMillis, DEFAULT_TTL_MILLIS);
+    public McpApprovalService(McpAccessPolicyService accessPolicyService,
+                              McpApprovalRequestRepository repository) {
+        this(accessPolicyService, repository, System::currentTimeMillis, DEFAULT_TTL_MILLIS);
     }
 
-    McpApprovalService(McpAccessPolicyService accessPolicyService, LongSupplier nowMillis, long ttlMillis) {
+    McpApprovalService(McpAccessPolicyService accessPolicyService,
+                       McpApprovalRequestRepository repository,
+                       LongSupplier nowMillis,
+                       long ttlMillis) {
         this.accessPolicyService = accessPolicyService;
+        this.repository = repository;
         this.nowMillis = nowMillis;
         this.ttlMillis = Math.max(1_000L, ttlMillis);
     }
@@ -43,108 +49,127 @@ public class McpApprovalService {
     public void authorize(String principal, String toolName, JsonNode arguments, String approvalId) {
         long now = nowMillis.getAsLong();
         if (approvalId == null || approvalId.isBlank()) {
-            Approval approval = createOrReuse(principal, toolName, arguments, now);
+            ApprovalView approval = createOrReuse(principal, toolName, arguments, now);
             throw required(approval);
         }
-        Approval approval = approvals.get(approvalId.trim());
+        McpApprovalRequest approval = repository.findById(approvalId.trim()).orElse(null);
         if (approval == null) {
             throw new McpAccessException(403, -32002, "MCP approval is invalid or expired");
         }
-        synchronized (approval) {
-            if (approval.consumedAt != null) {
-                throw new McpAccessException(403, -32002, "MCP approval has already been used");
-            }
-            if (approval.expiresAt <= now) {
-                approval.status = Status.EXPIRED;
-                throw required(approval);
-            }
-            if (!approval.principal.equals(principal)
-                    || !approval.toolName.equals(toolName)
-                    || !approval.argumentsHash.equals(fingerprint(arguments))) {
-                throw new McpAccessException(403, -32002, "MCP approval does not match this request");
-            }
-            if (approval.status != Status.APPROVED) {
-                throw required(approval);
-            }
-            approval.consumedAt = now;
-            approval.status = Status.CONSUMED;
+        if (approval.getConsumedAt() != null) {
+            throw new McpAccessException(403, -32002, "MCP approval has already been used");
+        }
+        if (approval.getExpiresAt() <= now) {
+            markExpired(approval);
+            throw required(toView(approval));
+        }
+        if (!approval.getPrincipal().equals(principal)
+                || !approval.getToolName().equals(toolName)
+                || !approval.getArgumentsHash().equals(fingerprint(arguments))) {
+            throw new McpAccessException(403, -32002, "MCP approval does not match this request");
+        }
+        if (!"APPROVED".equals(approval.getStatus())) {
+            throw required(toView(approval));
+        }
+        int consumed = repository.consumeApproved(
+                approval.getApprovalId(),
+                principal != null ? principal : "unknown",
+                toolName,
+                approval.getArgumentsHash(),
+                now
+        );
+        if (consumed != 1) {
+            throw new McpAccessException(403, -32002, "MCP approval has already been used or expired");
         }
     }
 
     public Map<String, Object> approve(String approvalId, String staticApprovalToken) {
         accessPolicyService.requireApproval(true, staticApprovalToken);
-        Approval approval = approvals.get(approvalId);
+        McpApprovalRequest approval = repository.findById(approvalId).orElse(null);
         if (approval == null) {
             throw new McpAccessException(404, -32002, "MCP approval request not found");
         }
         long now = nowMillis.getAsLong();
-        synchronized (approval) {
-            if (approval.consumedAt != null) {
-                throw new McpAccessException(409, -32002, "MCP approval has already been used");
-            }
-            if (approval.expiresAt <= now) {
-                approval.status = Status.EXPIRED;
-                throw new McpAccessException(403, -32002, "MCP approval request has expired");
-            }
-            approval.status = Status.APPROVED;
-            approval.approvedAt = now;
+        if (approval.getConsumedAt() != null) {
+            throw new McpAccessException(409, -32002, "MCP approval has already been used");
         }
-        return view(approval);
+        if (approval.getExpiresAt() <= now) {
+            markExpired(approval);
+            throw new McpAccessException(403, -32002, "MCP approval request has expired");
+        }
+        approval.setStatus("APPROVED");
+        approval.setApprovedAt(now);
+        repository.save(approval);
+        return toMap(toView(approval));
     }
 
     public List<Map<String, Object>> pending() {
-        List<Map<String, Object>> result = new ArrayList<>();
         long now = nowMillis.getAsLong();
-        for (Approval approval : approvals.values()) {
-            synchronized (approval) {
-                if (approval.status == Status.PENDING && approval.expiresAt > now) {
-                    result.add(view(approval));
-                }
-            }
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (McpApprovalRequest approval : repository
+                .findByStatusAndExpiresAtGreaterThanOrderByCreatedAtAsc("PENDING", now)) {
+            result.add(toMap(toView(approval)));
         }
         return Collections.unmodifiableList(result);
     }
 
-    private Approval createOrReuse(String principal, String toolName, JsonNode arguments, long now) {
+    private ApprovalView createOrReuse(String principal, String toolName, JsonNode arguments, long now) {
+        String safePrincipal = principal != null ? principal : "unknown";
         String hash = fingerprint(arguments);
-        for (Approval existing : approvals.values()) {
-            synchronized (existing) {
-                if (existing.status == Status.PENDING
-                        && existing.expiresAt > now
-                        && existing.principal.equals(principal)
-                        && existing.toolName.equals(toolName)
-                        && existing.argumentsHash.equals(hash)) {
-                    return existing;
-                }
-            }
+        ApprovalView existing = repository
+                .findFirstByPrincipalAndToolNameAndArgumentsHashAndStatusAndExpiresAtGreaterThanOrderByCreatedAtAsc(
+                        safePrincipal, toolName, hash, "PENDING", now)
+                .map(this::toView)
+                .orElse(null);
+        if (existing != null) {
+            return existing;
         }
-        Approval approval = new Approval();
-        approval.id = UUID.randomUUID().toString();
-        approval.principal = principal != null ? principal : "unknown";
-        approval.toolName = toolName;
-        approval.argumentsHash = hash;
-        approval.expiresAt = now + ttlMillis;
-        approvals.put(approval.id, approval);
-        return approval;
+        McpApprovalRequest approval = new McpApprovalRequest();
+        approval.setApprovalId(UUID.randomUUID().toString());
+        approval.setPrincipal(safePrincipal);
+        approval.setToolName(toolName);
+        approval.setArgumentsHash(hash);
+        approval.setStatus("PENDING");
+        approval.setCreatedAt(now);
+        approval.setExpiresAt(now + ttlMillis);
+        repository.save(approval);
+        return toView(approval);
     }
 
-    private McpAccessException required(Approval approval) {
+    private void markExpired(McpApprovalRequest approval) {
+        approval.setStatus("EXPIRED");
+        repository.save(approval);
+    }
+
+    private McpAccessException required(ApprovalView approval) {
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("approvalId", approval.id);
-        data.put("toolName", approval.toolName);
-        data.put("expiresAt", Instant.ofEpochMilli(approval.expiresAt).toString());
+        data.put("approvalId", approval.approvalId());
+        data.put("toolName", approval.toolName());
+        data.put("expiresAt", Instant.ofEpochMilli(approval.expiresAt()).toString());
         return new McpAccessException(403, -32002, "MCP tool approval is required", data);
     }
 
-    private Map<String, Object> view(Approval approval) {
+    private ApprovalView toView(McpApprovalRequest approval) {
+        return new ApprovalView(
+                approval.getApprovalId(),
+                approval.getPrincipal(),
+                approval.getToolName(),
+                approval.getStatus(),
+                approval.getExpiresAt(),
+                approval.getApprovedAt(),
+                approval.getConsumedAt()
+        );
+    }
+
+    private Map<String, Object> toMap(ApprovalView approval) {
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("approvalId", approval.id);
-        out.put("principal", approval.principal);
-        out.put("toolName", approval.toolName);
-        out.put("status", approval.status.name());
-        out.put("expiresAt", Instant.ofEpochMilli(approval.expiresAt).toString());
-        if (approval.approvedAt != null) out.put("approvedAt", Instant.ofEpochMilli(approval.approvedAt).toString());
-        if (approval.consumedAt != null) out.put("consumedAt", Instant.ofEpochMilli(approval.consumedAt).toString());
+        out.put("approvalId", approval.approvalId());
+        out.put("principal", approval.principal());
+        out.put("toolName", approval.toolName());
+        out.put("status", approval.status());
+        out.put("expiresAt", Instant.ofEpochMilli(approval.expiresAt()).toString());
+        if (approval.approvedAt() != null) out.put("approvedAt", Instant.ofEpochMilli(approval.approvedAt()).toString());
+        if (approval.consumedAt() != null) out.put("consumedAt", Instant.ofEpochMilli(approval.consumedAt()).toString());
         return out;
     }
 
@@ -184,18 +209,7 @@ public class McpApprovalService {
         return node.toString();
     }
 
-    private enum Status {
-        PENDING, APPROVED, CONSUMED, EXPIRED
-    }
-
-    private static class Approval {
-        private String id;
-        private String principal;
-        private String toolName;
-        private String argumentsHash;
-        private long expiresAt;
-        private Long approvedAt;
-        private Long consumedAt;
-        private Status status = Status.PENDING;
+    private record ApprovalView(String approvalId, String principal, String toolName, String status,
+                                long expiresAt, Long approvedAt, Long consumedAt) {
     }
 }

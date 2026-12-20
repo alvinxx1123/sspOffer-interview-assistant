@@ -14,7 +14,8 @@ class McpAdapterServiceTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final McpAccessPolicyService accessPolicy = new McpAccessPolicyService(true, "secret", "approve", 60, System::currentTimeMillis);
     private final McpAdapterService service = new McpAdapterService(null, null, null, null,
-            new McpApprovalService(accessPolicy), new SecurityAuditService(null));
+            new McpApprovalService(accessPolicy, InMemoryMcpApprovalRepository.create()),
+            new SecurityAuditService(null));
 
     @Test
     void shouldExposeStableToolContracts() throws Exception {

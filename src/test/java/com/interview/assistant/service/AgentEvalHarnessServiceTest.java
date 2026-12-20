@@ -70,7 +70,8 @@ class AgentEvalHarnessServiceTest {
     private AgentEvalHarnessService harness(AgentRunTraceReader repo) {
         McpAccessPolicyService access = new McpAccessPolicyService(true, "secret", "approve", 60, System::currentTimeMillis);
         McpAdapterService mcpAdapterService = new McpAdapterService(null, null, null, null,
-                new McpApprovalService(access), new SecurityAuditService(null));
+                new McpApprovalService(access, InMemoryMcpApprovalRepository.create()),
+                new SecurityAuditService(null));
         return new AgentEvalHarnessService(
                 repo,
                 new SkillActivationService(new SkillPackService(new SkillRegistryService())),

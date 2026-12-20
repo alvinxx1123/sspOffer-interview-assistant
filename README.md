@@ -39,6 +39,9 @@ cd frontend && npm ci && npm run dev
 13. MCP 高风险工具首次调用会返回 `approvalId`；管理员用静态审批令牌调用审批接口后，客户端再用该 `approvalId` 重试。审批绑定身份、工具、参数摘要，只能使用一次并会过期。
 14. 可通过 `APP_MCP_CLIENTS=clientA=tokenA,clientB=tokenB` 配置多个 MCP 客户端身份，限流按身份计数。
 15. “调试”页面可查看工具目录、Skill 路由原因、待审批 MCP 请求和最近 Agent Trace。Skill 路由原因会同时写入工具助手 Trace。
+16. 高风险工具审批记录已持久化到数据库，消费时使用条件更新，保证一次性；服务重启后未过期的审批仍可继续使用。
+17. 外部 MCP Client 使用官方 MCP Java SDK（`mcp-core` + Jackson 2 模块），默认关闭；通过 `app.external-mcp.*` 或 `EXTERNAL_MCP_*` 环境变量配置。
+18. 官方 MCP SDK 客户端兼容性测试会真实连接本应用的 `/api/mcp`，验证 initialize 与 tools/list；`GET /api/mcp` 按 Streamable HTTP 约定返回 405。
 
 ## 配置
 

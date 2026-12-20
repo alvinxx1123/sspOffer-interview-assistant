@@ -19,11 +19,20 @@ export default function DeveloperConsole() {
   const [approvalToken, setApprovalToken] = useState(sessionStorage.getItem('mcpApprovalToken') || '')
   const [approvals, setApprovals] = useState([])
   const [approvalMessage, setApprovalMessage] = useState('')
+  const [externalStatus, setExternalStatus] = useState(null)
+  const [externalTools, setExternalTools] = useState([])
   const [error, setError] = useState('')
 
   useEffect(() => {
     api.getTools().then(setTools).catch(e => setError('工具列表加载失败: ' + (e?.message || '')))
     api.getAgentRuns().then(list => setTraces(Array.isArray(list) ? list : [])).catch(() => setTraces([]))
+    api.getExternalMcpStatus().then(async (status) => {
+      setExternalStatus(status)
+      if (status?.enabled) {
+        const list = await api.getExternalMcpTools().catch(() => [])
+        setExternalTools(Array.isArray(list) ? list : [])
+      }
+    }).catch(() => setExternalStatus({ enabled: false, unavailable: true }))
   }, [])
 
   const loadApprovals = async () => {
@@ -153,6 +162,39 @@ export default function DeveloperConsole() {
           </div>
         ) : (
           <p className="page-desc">暂无待审批请求。</p>
+        )}
+      </section>
+
+      <section className="developer-section">
+        <h2>外部 MCP</h2>
+        {externalStatus?.enabled ? (
+          <>
+            <p className="page-desc">已连接 {externalStatus.serverUrl}{externalStatus.endpoint}</p>
+            {externalTools.length > 0 ? (
+              <div className="developer-table-wrap">
+                <table className="developer-table">
+                  <thead>
+                    <tr>
+                      <th>工具</th>
+                      <th>描述</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {externalTools.map(tool => (
+                      <tr key={tool.name}>
+                        <td>{tool.name}</td>
+                        <td>{tool.description || tool.title || '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="page-desc">未发现工具或外部服务不可用。</p>
+            )}
+          </>
+        ) : (
+          <p className="page-desc">外部 MCP 客户端未启用。通过 EXTERNAL_MCP_ENABLED 和 EXTERNAL_MCP_URL 配置。</p>
         )}
       </section>
 

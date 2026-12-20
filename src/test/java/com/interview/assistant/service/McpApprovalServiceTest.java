@@ -19,7 +19,7 @@ class McpApprovalServiceTest {
     void approvalShouldBeBoundToRequestAndConsumedOnce() throws Exception {
         AtomicLong now = new AtomicLong(100_000L);
         McpAccessPolicyService access = new McpAccessPolicyService(true, "secret", "approve", 60, now::get);
-        McpApprovalService service = new McpApprovalService(access, now::get, 300_000L);
+        McpApprovalService service = new McpApprovalService(access, InMemoryMcpApprovalRepository.create(), now::get, 300_000L);
         JsonNode arguments = objectMapper.readTree("{\"language\":\"java\",\"code\":\"class Main {}\"}");
 
         McpAccessException pending = assertThrows(McpAccessException.class,
@@ -44,7 +44,7 @@ class McpApprovalServiceTest {
     void approvalShouldExpire() throws Exception {
         AtomicLong now = new AtomicLong(100_000L);
         McpAccessPolicyService access = new McpAccessPolicyService(true, "secret", "approve", 60, now::get);
-        McpApprovalService service = new McpApprovalService(access, now::get, 1_000L);
+        McpApprovalService service = new McpApprovalService(access, InMemoryMcpApprovalRepository.create(), now::get, 1_000L);
         JsonNode arguments = objectMapper.readTree("{}");
 
         McpAccessException pending = assertThrows(McpAccessException.class,

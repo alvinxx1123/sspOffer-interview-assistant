@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+
 @RestController
 @RequestMapping("/api/mcp")
 @CrossOrigin
@@ -22,6 +23,12 @@ public class McpAdapterController {
                                 McpAccessPolicyService accessPolicyService) {
         this.adapterService = adapterService;
         this.accessPolicyService = accessPolicyService;
+    }
+
+    @GetMapping
+    public ResponseEntity<?> streamNotSupported() {
+        // MCP Streamable HTTP allows a server that does not provide a GET SSE stream to return 405.
+        return ResponseEntity.status(405).header("Allow", "POST").build();
     }
 
     @PostMapping

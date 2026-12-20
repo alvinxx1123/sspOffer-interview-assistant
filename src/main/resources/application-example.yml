@@ -26,6 +26,13 @@ app:
     clients: "${APP_MCP_CLIENTS:}"
     rate-limit:
       requests-per-minute: 60
+  # 可选。连接外部 MCP Server（使用官方 MCP Java SDK，默认关闭）
+  external-mcp:
+    enabled: false
+    server-url: ""
+    endpoint: "/mcp"
+    auth-token: ""
+    request-timeout-seconds: 20
   # 可选：联网搜索算法题原题（力扣/牛客）。推荐 SearchCans：注册送 100 次，国内可用（走 Bing）
   # algorithm-search:
   #   enabled: true

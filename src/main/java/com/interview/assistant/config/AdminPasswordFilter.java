@@ -58,12 +58,14 @@ public class AdminPasswordFilter extends OncePerRequestFilter {
         boolean isAgentRunApi = path.startsWith("/api/agent-runs");
         boolean isAgentEvalApi = path.startsWith("/api/agent-evals");
         boolean isRagEvalApi = path.startsWith("/api/rag-evals");
+        boolean isExternalMcpApi = path.startsWith("/api/external-mcp");
         boolean isPersonalDataApi = path.startsWith("/api/interviews/chat-session")
                 || path.startsWith("/api/interviews/learning-progress")
                 || path.startsWith("/api/replay/records") || path.startsWith("/api/applications");
         boolean isModify = "POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method)
                 || "DELETE".equalsIgnoreCase(method) || "PATCH".equalsIgnoreCase(method);
-        if (!isModify && !isResumeApi && !isAgentRunApi && !isAgentEvalApi && !isRagEvalApi && !isPersonalDataApi) {
+        if (!isModify && !isResumeApi && !isAgentRunApi && !isAgentEvalApi && !isRagEvalApi
+                && !isPersonalDataApi && !isExternalMcpApi) {
             chain.doFilter(request, response);
             return;
         }

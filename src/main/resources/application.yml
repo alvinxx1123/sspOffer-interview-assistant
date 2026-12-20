@@ -79,5 +79,12 @@ app:
     rate-limit:
       requests-per-minute: 60
 
+  external-mcp:
+    enabled: "${EXTERNAL_MCP_ENABLED:false}"
+    server-url: "${EXTERNAL_MCP_URL:}"
+    endpoint: "${EXTERNAL_MCP_ENDPOINT:/mcp}"
+    auth-token: "${EXTERNAL_MCP_TOKEN:}"
+    request-timeout-seconds: "${EXTERNAL_MCP_TIMEOUT_SECONDS:20}"
+
 server:
   port: 8080

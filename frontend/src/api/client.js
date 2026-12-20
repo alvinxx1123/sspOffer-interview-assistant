@@ -186,6 +186,8 @@ export const api = {
   getInterviewTurns: (sessionId) =>
     request(`/interviews/chat-sessions/${encodeURIComponent(sessionId)}/turns`),
   getTools: () => request('/tools'),
+  getExternalMcpStatus: () => request('/external-mcp/status', {}, true),
+  getExternalMcpTools: () => request('/external-mcp/tools', {}, true),
   getPendingMcpApprovals: (approvalToken) =>
     request('/mcp/approvals', { headers: { 'X-MCP-Approval': approvalToken || '' } }),
   approveMcpApproval: (approvalId, approvalToken) =>

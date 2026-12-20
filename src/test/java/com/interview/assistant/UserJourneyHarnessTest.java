@@ -2,6 +2,9 @@ package com.interview.assistant;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.interview.assistant.repository.McpApprovalRequestRepository;
+import com.interview.assistant.service.McpAccessException;
+import com.interview.assistant.service.McpApprovalService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -14,6 +17,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -33,6 +37,12 @@ class UserJourneyHarnessTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private McpApprovalService approvalService;
+
+    @Autowired
+    private McpApprovalRequestRepository approvalRepository;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -106,6 +116,22 @@ class UserJourneyHarnessTest {
                         .contentType(MediaType.APPLICATION_JSON).content(mismatchedCall))
                 .andExpect(status().isForbidden()).andReturn());
         assertTrue(mismatch.path("error").path("message").asText().contains("does not match"));
+    }
+
+    @Test
+    void approvalShouldPersistAndBeConsumedOnceInDatabase() throws Exception {
+        JsonNode arguments = objectMapper.readTree("{\"code\":\"class Main {}\",\"language\":\"java\"}");
+        McpAccessException pending = assertThrows(McpAccessException.class,
+                () -> approvalService.authorize("client-a", "sspoffer_code_run", arguments, ""));
+        String approvalId = String.valueOf(((java.util.Map<?, ?>) pending.getData()).get("approvalId"));
+
+        approvalService.approve(approvalId, "approve");
+        assertEquals("APPROVED", approvalRepository.findById(approvalId).orElseThrow().getStatus());
+
+        approvalService.authorize("client-a", "sspoffer_code_run", arguments, approvalId);
+        assertEquals("CONSUMED", approvalRepository.findById(approvalId).orElseThrow().getStatus());
+        assertThrows(McpAccessException.class,
+                () -> approvalService.authorize("client-a", "sspoffer_code_run", arguments, approvalId));
     }
 
     private JsonNode json(MvcResult result) throws Exception {
