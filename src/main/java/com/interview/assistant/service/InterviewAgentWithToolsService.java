@@ -145,6 +145,7 @@ public class InterviewAgentWithToolsService {
         request.put("activatedSkillIds", skills.getSkillIds());
         request.put("toolScopes", skills.getToolScopes());
         request.put("permissions", skills.getPermissions());
+        request.put("reasons", skills.getReasons());
         return safeJson(request);
     }
 

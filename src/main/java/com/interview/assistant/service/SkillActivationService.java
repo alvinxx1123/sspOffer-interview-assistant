@@ -30,34 +30,39 @@ public class SkillActivationService {
         LinkedHashSet<String> skillIds = new LinkedHashSet<>();
         LinkedHashSet<String> toolScopes = new LinkedHashSet<>();
         LinkedHashSet<String> permissions = new LinkedHashSet<>();
+        List<String> reasons = new ArrayList<>();
 
         for (SkillManifest manifest : skillPackService.listManifests()) {
-            if (matchesTriggers(manifest, text)) {
+            String trigger = matchedTrigger(manifest, text);
+            if (trigger != null) {
                 activate(manifest, skillIds, toolScopes, permissions);
+                reasons.add(manifest.getName() + ": trigger=" + trigger);
             }
         }
         if (looksLikeQuestionId(text)) {
             activate(skillPackService.getManifest(ALGORITHM_PRACTICE_SKILL), skillIds, toolScopes, permissions);
+            reasons.add(ALGORITHM_PRACTICE_SKILL + ": question-id");
         }
 
         if (skillIds.isEmpty()) {
             activate(skillPackService.getManifest(INTERVIEW_FLOW_SKILL), skillIds, toolScopes, permissions);
+            reasons.add(INTERVIEW_FLOW_SKILL + ": fallback");
         }
 
         List<String> skills = new ArrayList<>(skillIds);
         return new ActivatedSkillSet(skills, new ArrayList<>(toolScopes),
-                new ArrayList<>(permissions), buildPromptAddendum(skills));
+                new ArrayList<>(permissions), reasons, buildPromptAddendum(skills));
     }
 
-    private boolean matchesTriggers(SkillManifest manifest, String text) {
-        if (text.isBlank()) return false;
+    private String matchedTrigger(SkillManifest manifest, String text) {
+        if (text.isBlank()) return null;
         for (String negative : manifest.getNegativeTriggers()) {
-            if (!negative.isBlank() && text.contains(normalize(negative))) return false;
+            if (!negative.isBlank() && text.contains(normalize(negative))) return null;
         }
         for (String trigger : manifest.getTriggers()) {
-            if (!trigger.isBlank() && text.contains(normalize(trigger))) return true;
+            if (!trigger.isBlank() && text.contains(normalize(trigger))) return trigger;
         }
-        return false;
+        return null;
     }
 
     private void activate(SkillManifest manifest,

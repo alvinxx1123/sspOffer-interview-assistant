@@ -9,6 +9,7 @@ const navItems = [
   { path: '/ai-interview', label: 'AI 面试模拟' },
   { path: '/replay', label: '面试复盘' },
   { path: '/ide', label: '在线 IDE' },
+  { path: '/developer', label: '调试' },
 ]
 
 export default function Nav() {

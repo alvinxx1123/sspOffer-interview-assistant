@@ -9,13 +9,15 @@ public class ActivatedSkillSet {
     private final List<String> skillIds;
     private final List<String> toolScopes;
     private final List<String> permissions;
+    private final List<String> reasons;
     private final String promptAddendum;
 
     public ActivatedSkillSet(List<String> skillIds, List<String> toolScopes,
-                             List<String> permissions, String promptAddendum) {
+                             List<String> permissions, List<String> reasons, String promptAddendum) {
         this.skillIds = copy(skillIds);
         this.toolScopes = copy(toolScopes);
         this.permissions = copy(permissions);
+        this.reasons = copy(reasons);
         this.promptAddendum = promptAddendum != null ? promptAddendum : "";
     }
 
@@ -29,6 +31,10 @@ public class ActivatedSkillSet {
 
     public List<String> getPermissions() {
         return permissions;
+    }
+
+    public List<String> getReasons() {
+        return reasons;
     }
 
     public String getPromptAddendum() {

@@ -185,6 +185,16 @@ export const api = {
     }),
   getInterviewTurns: (sessionId) =>
     request(`/interviews/chat-sessions/${encodeURIComponent(sessionId)}/turns`),
+  getTools: () => request('/tools'),
+  getPendingMcpApprovals: (approvalToken) =>
+    request('/mcp/approvals', { headers: { 'X-MCP-Approval': approvalToken || '' } }),
+  approveMcpApproval: (approvalId, approvalToken) =>
+    request(`/mcp/approvals/${encodeURIComponent(approvalId)}/approve`, {
+      method: 'POST',
+      headers: { 'X-MCP-Approval': approvalToken || '' },
+    }),
+  getSkillRoute: (message) => request(`/tools/route?message=${encodeURIComponent(message)}`),
+  getAgentRuns: () => request('/agent-runs', {}, true),
   getLearningProgress: () => request('/interviews/learning-progress', {}, true),
   deleteLearningProgress: (id) =>
     request(`/interviews/learning-progress/${id}`, { method: 'DELETE' }),

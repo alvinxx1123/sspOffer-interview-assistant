@@ -28,6 +28,7 @@ class SkillActivationServiceTest {
         assertTrue(skills.getSkillIds().contains("code-execution-skill"));
         assertTrue(skills.getToolScopes().contains(SkillActivationService.TOOL_SCOPE_CODE));
         assertTrue(skills.getPermissions().contains("code.execute"));
+        assertTrue(skills.getReasons().stream().anyMatch(reason -> reason.contains("code-execution-skill")));
         assertTrue(skills.getPromptAddendum().contains("runCode"));
     }
 

@@ -38,6 +38,7 @@ cd frontend && npm ci && npm run dev
 12. 模型侧代码执行调用默认拒绝，只有在线 IDE 或 MCP 完成审批后才允许执行。
 13. MCP 高风险工具首次调用会返回 `approvalId`；管理员用静态审批令牌调用审批接口后，客户端再用该 `approvalId` 重试。审批绑定身份、工具、参数摘要，只能使用一次并会过期。
 14. 可通过 `APP_MCP_CLIENTS=clientA=tokenA,clientB=tokenB` 配置多个 MCP 客户端身份，限流按身份计数。
+15. “调试”页面可查看工具目录、Skill 路由原因、待审批 MCP 请求和最近 Agent Trace。Skill 路由原因会同时写入工具助手 Trace。
 
 ## 配置
 
