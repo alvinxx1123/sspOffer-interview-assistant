@@ -36,6 +36,17 @@ class McpAccessPolicyServiceTest {
     }
 
     @Test
+    void shouldAuthenticateConfiguredClientIdentities() {
+        McpAccessPolicyService service = new McpAccessPolicyService(true, "secret", "approve", 60,
+                "client-a=token-a,client-b=token-b", System::currentTimeMillis);
+
+        assertEquals("client-a", service.authenticate("Bearer token-a", null));
+        assertEquals("client-b", service.authenticate(null, "token-b"));
+        assertEquals("mcp-client", service.authenticate("Bearer secret", null));
+        assertThrows(McpAccessException.class, () -> service.authenticate("Bearer wrong", null));
+    }
+
+    @Test
     void shouldRequireApprovalForSensitiveTools() {
         McpAccessPolicyService service = new McpAccessPolicyService(true, "secret", "approve", 60, System::currentTimeMillis);
 

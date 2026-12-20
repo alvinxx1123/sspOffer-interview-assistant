@@ -74,6 +74,8 @@ app:
     enabled: true
     api-token: "${APP_MCP_API_TOKEN:}"
     approval-token: "${APP_MCP_APPROVAL_TOKEN:}"
+    # 可选多客户端身份配置：clientA=tokenA,clientB=tokenB
+    clients: "${APP_MCP_CLIENTS:}"
     rate-limit:
       requests-per-minute: 60
 

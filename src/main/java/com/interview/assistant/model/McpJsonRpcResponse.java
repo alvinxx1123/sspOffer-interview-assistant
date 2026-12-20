@@ -17,9 +17,13 @@ public class McpJsonRpcResponse {
     }
 
     public static McpJsonRpcResponse error(JsonNode id, int code, String message) {
+        return error(id, code, message, null);
+    }
+
+    public static McpJsonRpcResponse error(JsonNode id, int code, String message, Object data) {
         McpJsonRpcResponse response = new McpJsonRpcResponse();
         response.setId(id);
-        response.setError(new ErrorBody(code, message != null ? message : "MCP request failed"));
+        response.setError(new ErrorBody(code, message != null ? message : "MCP request failed", data));
         return response;
     }
 
@@ -55,5 +59,5 @@ public class McpJsonRpcResponse {
         this.error = error;
     }
 
-    public record ErrorBody(int code, String message) {}
+    public record ErrorBody(int code, String message, Object data) {}
 }

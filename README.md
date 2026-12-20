@@ -36,6 +36,8 @@ cd frontend && npm ci && npm run dev
 10. RAG 索引会拆分长文本、记录索引版本并重试失败任务；无相关证据时不返回弱相关片段。
 11. Skill 触发词、负向触发词和工具权限从 manifest 读取；工具目录统一列出工具范围、权限和风险等级。
 12. 模型侧代码执行调用默认拒绝，只有在线 IDE 或 MCP 完成审批后才允许执行。
+13. MCP 高风险工具首次调用会返回 `approvalId`；管理员用静态审批令牌调用审批接口后，客户端再用该 `approvalId` 重试。审批绑定身份、工具、参数摘要，只能使用一次并会过期。
+14. 可通过 `APP_MCP_CLIENTS=clientA=tokenA,clientB=tokenB` 配置多个 MCP 客户端身份，限流按身份计数。
 
 ## 配置
 

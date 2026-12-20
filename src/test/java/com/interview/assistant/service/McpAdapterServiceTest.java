@@ -13,7 +13,8 @@ class McpAdapterServiceTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final McpAccessPolicyService accessPolicy = new McpAccessPolicyService(true, "secret", "approve", 60, System::currentTimeMillis);
-    private final McpAdapterService service = new McpAdapterService(null, null, null, null, accessPolicy, new SecurityAuditService(null));
+    private final McpAdapterService service = new McpAdapterService(null, null, null, null,
+            new McpApprovalService(accessPolicy), new SecurityAuditService(null));
 
     @Test
     void shouldExposeStableToolContracts() throws Exception {
@@ -66,6 +67,8 @@ class McpAdapterServiceTest {
 
         assertEquals(403, error.getHttpStatus());
         assertEquals(-32002, error.getJsonRpcCode());
+        assertTrue(error.getData() instanceof Map<?, ?>);
+        assertNotNull(((Map<?, ?>) error.getData()).get("approvalId"));
     }
 
     @Test

@@ -43,7 +43,7 @@ public class McpAdapterController {
             return ResponseEntity.ok(adapterService.handle(request, context));
         } catch (McpAccessException e) {
             return ResponseEntity.status(e.getHttpStatus())
-                    .body(McpJsonRpcResponse.error(requestId(request), e.getJsonRpcCode(), e.getMessage()));
+                    .body(McpJsonRpcResponse.error(requestId(request), e.getJsonRpcCode(), e.getMessage(), e.getData()));
         }
     }
 

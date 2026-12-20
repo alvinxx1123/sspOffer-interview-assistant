@@ -22,6 +22,8 @@ app:
   mcp:
     api-token: "外部 MCP 客户端访问令牌"
     approval-token: "敏感工具审批令牌（例如代码执行）"
+    # 可选多客户端身份：clientA=tokenA,clientB=tokenB
+    clients: "${APP_MCP_CLIENTS:}"
     rate-limit:
       requests-per-minute: 60
   # 可选：联网搜索算法题原题（力扣/牛客）。推荐 SearchCans：注册送 100 次，国内可用（走 Bing）

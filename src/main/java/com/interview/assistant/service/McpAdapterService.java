@@ -23,7 +23,7 @@ public class McpAdapterService {
 
     public static final String PROTOCOL_VERSION = "2025-06-18";
 
-    private final McpAccessPolicyService accessPolicyService;
+    private final McpApprovalService approvalService;
     private final SecurityAuditService securityAuditService;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final List<StableTool> tools;
@@ -33,9 +33,9 @@ public class McpAdapterService {
                              InterviewInsightsCapability interviewInsightsCapability,
                              AlgorithmCapability algorithmCapability,
                              CodeExecutionCapability codeExecutionCapability,
-                             McpAccessPolicyService accessPolicyService,
+                             McpApprovalService approvalService,
                              SecurityAuditService securityAuditService) {
-        this.accessPolicyService = accessPolicyService;
+        this.approvalService = approvalService;
         this.securityAuditService = securityAuditService;
         this.tools = List.of(
                 new StableTool(
@@ -188,7 +188,10 @@ public class McpAdapterService {
         JsonNode args = params != null ? params.path("arguments") : null;
         boolean approved = false;
         try {
-            accessPolicyService.requireApproval(tool.requiresApproval(), context != null ? context.approvalToken() : "");
+            if (tool.requiresApproval()) {
+                approvalService.authorize(context != null ? context.principal() : "unknown",
+                        name, args, context != null ? context.approvalToken() : "");
+            }
             approved = true;
             AgentToolResult result = tool.invoke(args);
             auditToolCall(context, name, tool.requiresApproval(), approved, result.getStatus(), result.getMessage(), args, startedAt);

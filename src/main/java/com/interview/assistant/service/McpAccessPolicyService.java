@@ -6,6 +6,8 @@ import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 
@@ -15,6 +17,7 @@ public class McpAccessPolicyService {
     private final boolean enabled;
     private final String apiToken;
     private final String approvalToken;
+    private final Map<String, String> clients;
     private final int requestsPerMinute;
     private final LongSupplier nowMillis;
     private final ConcurrentHashMap<String, WindowCounter> counters = new ConcurrentHashMap<>();
@@ -23,8 +26,9 @@ public class McpAccessPolicyService {
     public McpAccessPolicyService(@Value("${app.mcp.enabled:true}") boolean enabled,
                                   @Value("${app.mcp.api-token:}") String apiToken,
                                   @Value("${app.mcp.approval-token:}") String approvalToken,
-                                  @Value("${app.mcp.rate-limit.requests-per-minute:60}") int requestsPerMinute) {
-        this(enabled, apiToken, approvalToken, requestsPerMinute, System::currentTimeMillis);
+                                  @Value("${app.mcp.rate-limit.requests-per-minute:60}") int requestsPerMinute,
+                                  @Value("${app.mcp.clients:}") String clients) {
+        this(enabled, apiToken, approvalToken, requestsPerMinute, clients, System::currentTimeMillis);
     }
 
     McpAccessPolicyService(boolean enabled,
@@ -32,9 +36,19 @@ public class McpAccessPolicyService {
                            String approvalToken,
                            int requestsPerMinute,
                            LongSupplier nowMillis) {
+        this(enabled, apiToken, approvalToken, requestsPerMinute, "", nowMillis);
+    }
+
+    McpAccessPolicyService(boolean enabled,
+                           String apiToken,
+                           String approvalToken,
+                           int requestsPerMinute,
+                           String clients,
+                           LongSupplier nowMillis) {
         this.enabled = enabled;
         this.apiToken = clean(apiToken);
         this.approvalToken = clean(approvalToken);
+        this.clients = parseClients(clients);
         this.requestsPerMinute = Math.max(1, requestsPerMinute);
         this.nowMillis = nowMillis;
     }
@@ -43,17 +57,22 @@ public class McpAccessPolicyService {
         if (!enabled) {
             throw new McpAccessException(404, -32004, "MCP adapter is disabled");
         }
-        if (apiToken.isBlank()) {
-            throw new McpAccessException(503, -32003, "MCP api token is not configured");
-        }
         String supplied = bearerToken(authorizationHeader);
         if (supplied.isBlank()) {
             supplied = clean(tokenHeader);
         }
-        if (!constantTimeEquals(apiToken, supplied)) {
-            throw new McpAccessException(401, -32001, "MCP authentication failed");
+        for (Map.Entry<String, String> client : clients.entrySet()) {
+            if (constantTimeEquals(client.getValue(), supplied)) {
+                return client.getKey();
+            }
         }
-        return "mcp-client";
+        if (apiToken.isBlank() && clients.isEmpty()) {
+            throw new McpAccessException(503, -32003, "MCP api token is not configured");
+        }
+        if (!apiToken.isBlank() && constantTimeEquals(apiToken, supplied)) {
+            return "mcp-client";
+        }
+        throw new McpAccessException(401, -32001, "MCP authentication failed");
     }
 
     public void checkRateLimit(String principal) {
@@ -83,6 +102,22 @@ public class McpAccessPolicyService {
             return value.substring(7).trim();
         }
         return "";
+    }
+
+    private static Map<String, String> parseClients(String config) {
+        Map<String, String> parsed = new LinkedHashMap<>();
+        if (config == null || config.isBlank()) return Map.copyOf(parsed);
+        for (String entry : config.split("[,;]")) {
+            String value = entry.trim();
+            int separator = value.indexOf('=');
+            if (separator <= 0 || separator == value.length() - 1) continue;
+            String clientId = value.substring(0, separator).trim();
+            String token = value.substring(separator + 1).trim();
+            if (!clientId.isBlank() && !token.isBlank()) {
+                parsed.put(clientId, token);
+            }
+        }
+        return Map.copyOf(parsed);
     }
 
     private static String clean(String value) {
