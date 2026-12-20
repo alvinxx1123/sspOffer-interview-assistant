@@ -46,6 +46,13 @@ public class InterviewChatSession {
     @JsonView(Views.List.class)
     private Long resumeId;
 
+    /** 直接练习模式下绑定的面经与题目；普通生成会话为空。 */
+    @JsonView(Views.List.class)
+    private Long experienceId;
+
+    @JsonView(Views.List.class)
+    private Long questionId;
+
     @JsonView(Views.List.class)
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -117,6 +124,10 @@ public class InterviewChatSession {
     public void setInterviewMode(String interviewMode) { this.interviewMode = interviewMode; }
     public Long getResumeId() { return resumeId; }
     public void setResumeId(Long resumeId) { this.resumeId = resumeId; }
+    public Long getExperienceId() { return experienceId; }
+    public void setExperienceId(Long experienceId) { this.experienceId = experienceId; }
+    public Long getQuestionId() { return questionId; }
+    public void setQuestionId(Long questionId) { this.questionId = questionId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getEndedAt() { return endedAt; }

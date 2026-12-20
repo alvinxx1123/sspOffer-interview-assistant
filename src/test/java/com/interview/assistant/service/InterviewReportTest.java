@@ -3,12 +3,15 @@ package com.interview.assistant.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.assistant.entity.InterviewTurn;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -32,6 +35,16 @@ class InterviewReportTest {
 
         assertTrue(scoredAnswer.get().contains("末尾关键证据"),
                 "整场报告必须看到超过单题 2000 字符限制的末尾回答");
+    }
+
+    @Test
+    void reportMapperShouldSerializeTurnTimestamps() {
+        InterviewCoachingService coaching = new InterviewCoachingService(null, null, null, null, null, null);
+        ObjectMapper mapper = (ObjectMapper) ReflectionTestUtils.getField(coaching, "objectMapper");
+        InterviewTurn turn = new InterviewTurn();
+        turn.setCreatedAt(LocalDateTime.now());
+
+        assertDoesNotThrow(() -> mapper.valueToTree(List.of(turn)));
     }
 
     @Test

@@ -200,13 +200,15 @@ export const api = {
   getLearningProgress: () => request('/interviews/learning-progress', {}, true),
   deleteLearningProgress: (id) =>
     request(`/interviews/learning-progress/${id}`, { method: 'DELETE' }),
-  chatSession: (sessionId, userMessage, turnId) =>
+  chatSession: (sessionId, userMessage, turnId, practice = {}) =>
     request('/interviews/chat-session', {
       method: 'POST',
       body: JSON.stringify({
         turnId: turnId || '',
         sessionId,
         userMessage,
+        ...(practice?.questionId ? { questionId: String(practice.questionId) } : {}),
+        ...(practice?.experienceId ? { experienceId: String(practice.experienceId) } : {}),
       }),
     }),
   retrySessionReport: (sessionId) =>

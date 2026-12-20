@@ -44,7 +44,7 @@ public class InterviewCoachingService {
     private final InterviewScoringAgentService interviewScoringAgentService;
     private final InterviewTurnService interviewTurnService;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
 
     public InterviewCoachingService(@Qualifier("interviewChatModel") ChatLanguageModel coachModel,
                                    InterviewChatSessionRepository sessionRepository,

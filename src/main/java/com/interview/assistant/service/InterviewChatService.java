@@ -73,6 +73,15 @@ public class InterviewChatService {
     public InterviewChatSession createSessionSnapshot(String sessionId, String questions, String resume, Long resumeId,
                                                       String company, String department, String position,
                                                       String interviewStage, String interviewMode) {
+        return createSessionSnapshot(sessionId, questions, resume, resumeId, company, department, position,
+                interviewStage, interviewMode, null, null);
+    }
+
+    @Transactional
+    public InterviewChatSession createSessionSnapshot(String sessionId, String questions, String resume, Long resumeId,
+                                                      String company, String department, String position,
+                                                      String interviewStage, String interviewMode,
+                                                      Long experienceId, Long questionId) {
         if (sessionId == null || sessionId.isBlank()) {
             throw new IllegalArgumentException("sessionId 不能为空");
         }
@@ -88,6 +97,8 @@ public class InterviewChatService {
         snapshot.setPosition(position);
         snapshot.setInterviewStage(interviewStage);
         snapshot.setInterviewMode(interviewMode != null && !interviewMode.isBlank() ? interviewMode : "FORMAL");
+        snapshot.setExperienceId(experienceId);
+        snapshot.setQuestionId(questionId);
         InterviewPlan plan = interviewPlanService.buildPlan(company, department, resume, questions);
         InterviewState state = interviewFlowPolicyService.initializeState(sessionId, plan);
         snapshot.setPlanJson(interviewPlanService.toJson(plan));
@@ -288,6 +299,41 @@ public class InterviewChatService {
         aiMsg.setSortOrder(order);
         aiMsg.setTurnId(messageTurnId);
         messageRepository.save(aiMsg);
+    }
+
+    /**
+     * 聊天请求显式携带 questionId 时，将其绑定到尚未开始的会话快照。
+     * 已开始或已绑定其他题目的会话拒绝变更，避免同一场面试静默换题。
+     */
+    @Transactional
+    public void bindQuestionReference(String sessionId, Long experienceId, Long questionId, String questionText) {
+        if (sessionId == null || sessionId.isBlank() || questionId == null) return;
+        InterviewChatSession session = sessionRepository.findBySessionId(sessionId).orElse(null);
+        if (session == null) return;
+        if (session.getQuestionId() != null && !session.getQuestionId().equals(questionId)) {
+            throw new IllegalArgumentException("questionId 与当前会话绑定的题目不一致");
+        }
+        if (session.getExperienceId() != null && experienceId != null
+                && !session.getExperienceId().equals(experienceId)) {
+            throw new IllegalArgumentException("experienceId 与当前会话绑定的面经不一致");
+        }
+        if (session.getQuestionId() != null) return;
+        if (!session.getMessages().isEmpty()) {
+            throw new IllegalArgumentException("会话已开始，不能再绑定练习题目");
+        }
+        session.setExperienceId(experienceId != null ? experienceId : session.getExperienceId());
+        session.setQuestionId(questionId);
+        if (questionText != null && !questionText.isBlank()) {
+            session.setQuestions(questionText);
+            InterviewPlan plan = interviewPlanService.buildPlan(
+                    session.getCompany(), session.getDepartment(), session.getResume(), questionText);
+            session.setPlanJson(interviewPlanService.toJson(plan));
+            InterviewState state = interviewFlowPolicyService.initializeState(sessionId, plan);
+            session.setStateJson(interviewPlanService.toStateJson(state));
+            session.setCurrentQuestionOrder(state.getCurrentQuestionOrder());
+        }
+        sessionRepository.save(session);
+        sessions.remove(sessionId);
     }
 
     public void endSession(String sessionId, String questions, String resume, String company, String department) {

@@ -63,6 +63,8 @@ class UserJourneyHarnessTest {
                 .andExpect(status().isOk()).andReturn());
         assertTrue(practice.path("questionText").asText().contains("Redis 如何保证缓存一致性"));
         assertTrue(practice.path("questionText").asText().contains("反转链表"));
+        long questionId = practice.path("questions").get(0).path("id").asLong();
+        long otherQuestionId = practice.path("questions").get(1).path("id").asLong();
 
         JsonNode application = json(mockMvc.perform(post("/api/applications")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -74,17 +76,28 @@ class UserJourneyHarnessTest {
         assertEquals("后端开发", application.path("position").asText());
         assertEquals(7L, application.path("resumeId").asLong());
 
+        String sessionBody = """
+                {"sessionId":"journey-session","questions":"1. 错误题目",
+                 "resume":"后端简历","resumeId":"7","company":"旅程公司","department":"后端",
+                 "position":"后端开发","stage":"一面","mode":"FOCUS",
+                 "experienceId":"%d","questionId":"%d"}
+                """.formatted(experienceId, questionId);
         JsonNode snapshot = json(mockMvc.perform(post("/api/interviews/sessions")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"sessionId":"journey-session","questions":"1. Redis 如何保证缓存一致性？",
-                                 "resume":"后端简历","resumeId":"7","company":"旅程公司","department":"后端",
-                                 "position":"后端开发","stage":"一面","mode":"FORMAL"}
-                                """))
+                        .contentType(MediaType.APPLICATION_JSON).content(sessionBody))
                 .andExpect(status().isOk()).andReturn());
         assertEquals("journey-session", snapshot.path("sessionId").asText());
         assertEquals(7L, snapshot.path("resumeId").asLong());
+        assertEquals(questionId, snapshot.path("questionId").asLong());
+        assertTrue(snapshot.path("questions").asText().contains("Redis 如何保证缓存一致性"));
         assertFalse(snapshot.path("planJson").asText().isBlank());
+
+        String mismatchedChat = """
+                {"sessionId":"journey-session","userMessage":"这题怎么答","turnId":"turn-mismatch",
+                 "questionId":"%d","experienceId":"%d"}
+                """.formatted(otherQuestionId, experienceId);
+        mockMvc.perform(post("/api/interviews/chat-session")
+                        .contentType(MediaType.APPLICATION_JSON).content(mismatchedChat))
+                .andExpect(status().isBadRequest());
 
         JsonNode turns = json(mockMvc.perform(get("/api/interviews/chat-sessions/journey-session/turns"))
                 .andExpect(status().isOk()).andReturn());

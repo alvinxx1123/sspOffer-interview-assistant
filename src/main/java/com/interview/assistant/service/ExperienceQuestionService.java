@@ -143,6 +143,17 @@ public class ExperienceQuestionService {
         return questionRepository.findByExperienceIdOrderByOrderIndexAscIdAsc(experienceId);
     }
 
+    @Transactional(readOnly = true)
+    public ExperienceQuestion requireQuestion(Long questionId, Long experienceId) {
+        if (questionId == null) throw new IllegalArgumentException("questionId 不能为空");
+        ExperienceQuestion question = questionRepository.findById(questionId)
+                .orElseThrow(() -> new IllegalArgumentException("题目不存在"));
+        if (experienceId != null && !experienceId.equals(question.getExperienceId())) {
+            throw new IllegalArgumentException("题目不属于指定面经");
+        }
+        return question;
+    }
+
     @Transactional
     public Map<String, Object> buildPracticePayload(Long experienceId) {
         return buildPracticePayload(experienceId, null);

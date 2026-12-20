@@ -262,6 +262,8 @@ public class InterviewController {
         String position = request != null ? request.getOrDefault("position", "") : "";
         String stage = request != null ? request.getOrDefault("stage", "") : "";
         String mode = request != null ? request.getOrDefault("mode", "FORMAL") : "FORMAL";
+        Long experienceId = null;
+        Long questionId = null;
         Long resumeId = null;
         if (request != null && request.get("resumeId") != null && !request.get("resumeId").isBlank()) {
             try {
@@ -274,8 +276,15 @@ public class InterviewController {
             return ResponseEntity.badRequest().body(Map.of("error", "sessionId 不能为空"));
         }
         try {
+            experienceId = parseOptionalLong(request != null ? request.get("experienceId") : null);
+            questionId = parseOptionalLong(request != null ? request.get("questionId") : null);
+            if (questionId != null) {
+                var question = experienceQuestionService.requireQuestion(questionId, experienceId);
+                experienceId = question.getExperienceId();
+                questions = experienceQuestionService.formatQuestions(List.of(question));
+            }
             InterviewChatSession snapshot = interviewChatService.createSessionSnapshot(sessionId, questions, resume,
-                    resumeId, company, department, position, stage, mode);
+                    resumeId, company, department, position, stage, mode, experienceId, questionId);
             MappingJacksonValue wrapper = new MappingJacksonValue(snapshot);
             wrapper.setSerializationView(InterviewChatSession.Views.Detail.class);
             return ResponseEntity.ok(wrapper);
@@ -417,10 +426,21 @@ public class InterviewController {
         String company = request != null ? request.getOrDefault("company", "") : "";
         String department = request != null ? request.getOrDefault("department", "") : "";
         String turnId = request != null ? request.get("turnId") : null;
+        Long experienceId = null;
+        Long questionId = null;
         if (sessionId == null || sessionId.isBlank() || userMessage == null || userMessage.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "sessionId 和 userMessage 不能为空"));
         }
         try {
+            experienceId = parseOptionalLong(request != null ? request.get("experienceId") : null);
+            questionId = parseOptionalLong(request != null ? request.get("questionId") : null);
+            if (questionId != null) {
+                var question = experienceQuestionService.requireQuestion(questionId, experienceId);
+                experienceId = question.getExperienceId();
+                String exactQuestion = experienceQuestionService.formatQuestions(List.of(question));
+                questions = exactQuestion;
+                interviewChatService.bindQuestionReference(sessionId, experienceId, questionId, exactQuestion);
+            }
             var result = interviewChatService.chatWithRuntime(
                     turnId,
                     sessionId,
@@ -570,6 +590,15 @@ public class InterviewController {
         MappingJacksonValue wrapper = new MappingJacksonValue(s);
         wrapper.setSerializationView(InterviewChatSession.Views.Detail.class);
         return ResponseEntity.ok(wrapper);
+    }
+
+    private Long parseOptionalLong(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return Long.parseLong(value.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("无效的数字 ID: " + value);
+        }
     }
 
     private AgentRuntimeOptions runtimeOptions(Map<String, String> request) {

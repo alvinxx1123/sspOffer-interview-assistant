@@ -336,6 +336,8 @@ export default function AIInterview() {
   const [saveResumeUpload, setSaveResumeUpload] = useState(true)
   const [interviewMode, setInterviewMode] = useState('QUICK')
   const [directMode, setDirectMode] = useState(false)
+  const [practiceExperienceId, setPracticeExperienceId] = useState('')
+  const [practiceQuestionId, setPracticeQuestionId] = useState('')
   const [questions, setQuestions] = useState('')
   const [sessionId, setSessionId] = useState('')
   const [sessionEnded, setSessionEnded] = useState(false)
@@ -379,6 +381,8 @@ export default function AIInterview() {
     setPosition(detail.position || '')
     setStage(detail.interviewStage || '')
     setInterviewMode(detail.interviewMode || 'QUICK')
+    setPracticeExperienceId(detail.experienceId != null ? String(detail.experienceId) : '')
+    setPracticeQuestionId(detail.questionId != null ? String(detail.questionId) : '')
     defaultResumeApplied.current = true
     if (detail.resumeId != null) {
       setSelectedResumeId(String(detail.resumeId))
@@ -456,6 +460,8 @@ export default function AIInterview() {
           defaultResumeApplied.current = true
         }
         setInterviewMode(questionIdParam ? 'FOCUS' : 'QUICK')
+        setPracticeExperienceId(experienceIdParam || '')
+        setPracticeQuestionId(questionIdParam || '')
         setSessionId(sid)
         setSessionEnded(false)
         setChatMessages([])
@@ -474,6 +480,8 @@ export default function AIInterview() {
             position: payload.position || '',
             stage: '',
             mode: questionIdParam ? 'FOCUS' : 'QUICK',
+            experienceId: experienceIdParam || '',
+            questionId: questionIdParam || '',
           })
           if (active) localStorage.setItem(ACTIVE_SESSION_KEY, sid)
         } catch (err) {
@@ -544,6 +552,8 @@ export default function AIInterview() {
     setLoading(true)
     localStorage.removeItem(ACTIVE_SESSION_KEY)
     setDirectMode(false)
+    setPracticeExperienceId('')
+    setPracticeQuestionId('')
     setQuestions('')
     setThinkingSteps([])
     setSessionId('')
@@ -625,7 +635,10 @@ export default function AIInterview() {
     setChatError('')
     setChatLoading(true)
     try {
-      const res = await api.chatSession(sessionId, msg, turnId)
+      const res = await api.chatSession(sessionId, msg, turnId, {
+        questionId: practiceQuestionId,
+        experienceId: practiceExperienceId,
+      })
       const reply = res?.reply ?? (typeof res === 'string' ? res : '')
       setChatMessages((prev) => [...prev, { role: 'assistant', content: reply }])
       setPendingTurn(null)

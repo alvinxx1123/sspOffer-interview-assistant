@@ -29,6 +29,7 @@ import java.util.function.BiConsumer;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class InterviewChatServiceTest {
 
@@ -110,6 +111,30 @@ class InterviewChatServiceTest {
         assertEquals(snapshot.getId(),
                 service.createSessionSnapshot("snap-1", "1. 另一题", "", null, "", "", "", "", "QUICK").getId(),
                 "重复创建同一 session 不应覆盖已有快照");
+    }
+
+    @Test
+    void snapshotShouldPersistPracticeQuestionReference() {
+        InterviewChatSession snapshot = service.createSessionSnapshot("snap-focus", "1. [八股] 精确题目", "我的简历",
+                9L, "腾讯", "WXG", "后端开发", "一面", "FOCUS", 12L, 100L);
+
+        assertEquals(12L, snapshot.getExperienceId());
+        assertEquals(100L, snapshot.getQuestionId());
+        assertTrue(snapshot.getPlanJson().contains("精确题目"));
+    }
+
+    @Test
+    void bindQuestionReferenceShouldBindEmptySessionAndRejectSwitch() {
+        service.createSessionSnapshot("snap-bind", "1. 旧题目", "", null, "", "", "", "", "QUICK");
+
+        service.bindQuestionReference("snap-bind", 7L, 100L, "1. [八股] 新题目");
+
+        InterviewChatSession bound = sessions.get("snap-bind");
+        assertEquals(7L, bound.getExperienceId());
+        assertEquals(100L, bound.getQuestionId());
+        assertTrue(bound.getPlanJson().contains("新题目"));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.bindQuestionReference("snap-bind", 7L, 101L, "1. 另一题"));
     }
 
     @Test
