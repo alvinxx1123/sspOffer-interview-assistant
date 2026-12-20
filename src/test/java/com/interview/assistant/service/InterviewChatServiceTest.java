@@ -264,7 +264,7 @@ class InterviewChatServiceTest {
         private int deletedSessions;
 
         CapturingTurnService() {
-            super(null);
+            super(null, null);
         }
 
         @Override

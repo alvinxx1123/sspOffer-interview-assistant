@@ -344,6 +344,7 @@ export default function AIInterview() {
   const [viewingSession, setViewingSession] = useState(null)
   const [loadingSession, setLoadingSession] = useState(false)
   const [viewingTurns, setViewingTurns] = useState([])
+  const [learningProgress, setLearningProgress] = useState([])
   const [chatInput, setChatInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
   const [chatError, setChatError] = useState('')
@@ -408,7 +409,19 @@ export default function AIInterview() {
         setResumesLoaded(true)
       })
       .catch(console.error)
+    api.getLearningProgress()
+      .then(list => setLearningProgress(Array.isArray(list) ? list : []))
+      .catch(() => setLearningProgress([]))
   }, [])
+
+  const removeWeakPoint = async (id) => {
+    try {
+      await api.deleteLearningProgress(id)
+      setLearningProgress(prev => prev.filter(item => item.id !== id))
+    } catch (e) {
+      alert('删除学习记录失败：' + (e?.message || '请稍后重试'))
+    }
+  }
 
   useEffect(() => {
     if (!resumesLoaded || defaultResumeApplied.current || applicationIdParam) return
@@ -857,6 +870,24 @@ export default function AIInterview() {
     <div className="ai-interview">
       <h1>AI 面试模拟</h1>
       <p className="page-desc">根据目标公司/部门的面经数据，结合你的简历生成深挖问题</p>
+
+      {learningProgress.some(item => item.weakCount > 0 || item.mediumCount > 0) && (
+        <div className="weak-panel">
+          <div className="weak-title">历史薄弱点</div>
+          <div className="weak-list">
+            {learningProgress
+              .filter(item => item.weakCount > 0 || item.mediumCount > 0)
+              .slice(0, 6)
+              .map(item => (
+                <span key={item.id} className="weak-chip">
+                  {item.topic} · 待加强 {item.weakCount + item.mediumCount}
+                  <button type="button" onClick={() => removeWeakPoint(item.id)} aria-label={`删除 ${item.topic} 学习记录`}>×</button>
+                </span>
+              ))}
+          </div>
+          <p className="weak-hint">下一次出题会参考这些薄弱点；删除错误记录后不再参与出题。</p>
+        </div>
+      )}
 
       <div className="form-section">
         <div className="form-row">

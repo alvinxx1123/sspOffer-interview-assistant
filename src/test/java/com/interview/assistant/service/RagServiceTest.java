@@ -120,6 +120,7 @@ class RagServiceTest {
         assertEquals(top.getCitationId(), second.get(0).getCitationId());
         assertEquals("牛客", top.getSource());
         assertEquals("30", top.getExperienceId());
+        assertEquals("2", top.getIndexVersion());
         assertTrue(top.getBm25Score() > 0.0);
         assertTrue(top.getVectorScore() > 0.0);
         assertTrue(top.getRerankScore() > 0.0);
@@ -166,6 +167,36 @@ class RagServiceTest {
         ragService.removeExperience(20L);
         assertTrue(ragService.search("Kafka 高水位", "美团", "到家", 5).isEmpty(),
                 "删除面经后 RAG 内存索引也应同步删除该面经的所有块");
+    }
+
+    @Test
+    void unrelatedQueryShouldNotReturnWeakEvidence() {
+        InterviewExperience exp = new InterviewExperience();
+        exp.setId(42L);
+        exp.setCompany("字节跳动");
+        exp.setDepartment("基础架构");
+        exp.setContent("Redis 缓存设计、MySQL 索引优化。");
+        exp.setBaguQuestions("Redis 持久化、JVM 内存模型。");
+        ragService.indexExperience(exp);
+
+        assertTrue(ragService.search("火星土壤湿度测量仪维护流程", "字节跳动", "基础架构", 5).isEmpty(),
+                "无相关证据时不应把低分向量候选当成检索结果");
+        assertFalse(ragService.search("Redis 缓存设计", "字节跳动", "基础架构", 5).isEmpty());
+    }
+
+    @Test
+    void longFieldShouldBeSplitAndTailShouldBeRetrievable() {
+        InterviewExperience exp = new InterviewExperience();
+        exp.setId(43L);
+        exp.setCompany("美团");
+        exp.setDepartment("到家");
+        exp.setContent("前文".repeat(600) + "末尾独特标记");
+        ragService.indexExperience(exp);
+
+        assertTrue(ragService.indexSize() > 1, "长文本应拆成多个片段而不是直接截断");
+        List<String> results = ragService.search("末尾独特标记", "美团", "到家", 5);
+        assertFalse(results.isEmpty());
+        assertTrue(results.get(0).contains("末尾独特标记"), "尾部内容必须进入可检索片段");
     }
 
     @Test

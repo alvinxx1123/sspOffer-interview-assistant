@@ -15,10 +15,12 @@ import java.util.UUID;
 public class InterviewTurnService {
 
     private final InterviewTurnRepository repository;
+    private final LearningProgressService learningProgressService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public InterviewTurnService(InterviewTurnRepository repository) {
+    public InterviewTurnService(InterviewTurnRepository repository, LearningProgressService learningProgressService) {
         this.repository = repository;
+        this.learningProgressService = learningProgressService;
     }
 
     @Transactional
@@ -38,7 +40,11 @@ public class InterviewTurnService {
         turn.setAssessmentJson(assessmentJson(assessment));
         turn.setHintUsed(hintUsed);
         turn.setStatus("COMPLETED");
-        return repository.save(turn);
+        InterviewTurn saved = repository.save(turn);
+        if (learningProgressService != null) {
+            learningProgressService.recordTurn(saved, assessment);
+        }
+        return saved;
     }
 
     public List<InterviewTurn> list(String sessionId) {

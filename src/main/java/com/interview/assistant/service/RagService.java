@@ -28,7 +28,10 @@ public class RagService {
 
     private static final Logger log = LoggerFactory.getLogger(RagService.class);
     private static final int MAX_CHARS_PER_CHUNK = 800;
+    private static final int CHUNK_OVERLAP = 120;
     private static final int MAX_CHUNKS_PER_EXPERIENCE = 2;
+    private static final double MIN_RELEVANT_VECTOR_SCORE = 0.50;
+    private static final String INDEX_VERSION = "2";
     private static final Pattern TOKEN_PATTERN = Pattern.compile("[a-zA-Z0-9+#.]+|[\\p{IsHan}]+");
     private static final String TYPE_OVERVIEW = "总述";
     private static final String TYPE_INTERNSHIP = "实习";
@@ -65,11 +68,18 @@ public class RagService {
 
     @Async
     public void indexExperiencesAsync(List<InterviewExperience> experiences) {
-        try {
-            indexExperiences(experiences);
-            log.info("RAG 异步索引完成: {} 条", experiences.size());
-        } catch (Exception e) {
-            log.error("RAG 异步索引失败", e);
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            try {
+                indexExperiences(experiences);
+                log.info("RAG 异步索引完成: {} 条，尝试次数: {}", experiences.size(), attempt);
+                return;
+            } catch (Exception e) {
+                if (attempt == 2) {
+                    log.error("RAG 异步索引失败，已重试一次", e);
+                } else {
+                    log.warn("RAG 异步索引失败，准备重试: {}", e.getMessage());
+                }
+            }
         }
     }
 
@@ -92,23 +102,40 @@ public class RagService {
         }
         List<ChunkMeta> chunks = buildChunks(exp);
         for (ChunkMeta c : chunks) {
-            String text = c.text;
-            if (text == null || text.isBlank()) continue;
-            if (text.length() > MAX_CHARS_PER_CHUNK) {
-                text = text.substring(0, MAX_CHARS_PER_CHUNK) + "...";
+            if (c.text == null || c.text.isBlank()) continue;
+            List<String> pieces = splitText(c.text);
+            for (int i = 0; i < pieces.size(); i++) {
+                String text = pieces.get(i);
+                Map<String, String> metaMap = new HashMap<>();
+                metaMap.put("experienceId", exp.getId() != null ? exp.getId().toString() : "");
+                metaMap.put("company", exp.getCompany() != null ? exp.getCompany() : "");
+                if (exp.getDepartment() != null) metaMap.put("department", exp.getDepartment());
+                metaMap.put("position", exp.getPosition() != null ? exp.getPosition() : "");
+                metaMap.put("source", exp.getSource() != null ? exp.getSource() : "");
+                metaMap.put("type", c.type);
+                metaMap.put("chunkIndex", String.valueOf(i));
+                metaMap.put("indexVersion", INDEX_VERSION);
+                metaMap.put("citationId", citationId(metaMap.get("experienceId"), c.type, text));
+                TextSegment segment = TextSegment.from(text, Metadata.from(metaMap));
+                Embedding embedding = embeddingModel.embed(text).content();
+                embeddingStore.add(embedding, segment);
             }
-            Map<String, String> metaMap = new HashMap<>();
-            metaMap.put("experienceId", exp.getId() != null ? exp.getId().toString() : "");
-            metaMap.put("company", exp.getCompany() != null ? exp.getCompany() : "");
-            if (exp.getDepartment() != null) metaMap.put("department", exp.getDepartment());
-            metaMap.put("position", exp.getPosition() != null ? exp.getPosition() : "");
-            metaMap.put("source", exp.getSource() != null ? exp.getSource() : "");
-            metaMap.put("type", c.type);
-            metaMap.put("citationId", citationId(metaMap.get("experienceId"), c.type, text));
-            TextSegment segment = TextSegment.from(text, Metadata.from(metaMap));
-            Embedding embedding = embeddingModel.embed(text).content();
-            embeddingStore.add(embedding, segment);
         }
+    }
+
+    private List<String> splitText(String text) {
+        if (text == null || text.length() <= MAX_CHARS_PER_CHUNK) {
+            return text != null ? List.of(text) : List.of();
+        }
+        List<String> pieces = new ArrayList<>();
+        int start = 0;
+        while (start < text.length()) {
+            int end = Math.min(text.length(), start + MAX_CHARS_PER_CHUNK);
+            pieces.add(text.substring(start, end));
+            if (end == text.length()) break;
+            start = Math.max(end - CHUNK_OVERLAP, start + 1);
+        }
+        return pieces;
     }
 
     /** BM25 + vector recall + deterministic reranker, returning traceable evidence. */
@@ -116,7 +143,7 @@ public class RagService {
                                                          String company,
                                                          String department,
                                                          int maxResults) {
-        return retrieve(query, company, department, maxResults, RetrievalStrategy.RERANKER, true);
+        return requireEvidence(retrieve(query, company, department, maxResults, RetrievalStrategy.RERANKER, true));
     }
 
     /**
@@ -201,7 +228,9 @@ public class RagService {
      */
     public Map<String, String> searchStructuredForDeepQuestions(String query, String company, String department) {
         Map<String, List<String>> byType = new LinkedHashMap<>();
-        for (RagRetrievedSnippet snippet : retrieve(query, company, department, 25, RetrievalStrategy.RERANKER, false)) {
+        List<RagRetrievedSnippet> retrieved = requireEvidence(
+                retrieve(query, company, department, 25, RetrievalStrategy.RERANKER, false));
+        for (RagRetrievedSnippet snippet : retrieved) {
             String type = snippet.getType() != null && !snippet.getType().isBlank() ? snippet.getType() : TYPE_OVERVIEW;
             List<String> bucket = byType.computeIfAbsent(type, ignored -> new ArrayList<>());
             if (bucket.size() < 4) bucket.add(formatCitation(snippet, 600));
@@ -214,6 +243,14 @@ public class RagService {
             }
         }
         return out;
+    }
+
+    /** 无关问题不返回弱相关片段，避免把低分检索结果展示成有依据。 */
+    private List<RagRetrievedSnippet> requireEvidence(List<RagRetrievedSnippet> snippets) {
+        if (snippets == null || snippets.isEmpty()) return List.of();
+        boolean relevant = snippets.stream().anyMatch(snippet ->
+                snippet.getBm25Score() > 0.0 || snippet.getVectorScore() >= MIN_RELEVANT_VECTOR_SCORE);
+        return relevant ? snippets : List.of();
     }
 
     private static boolean hasContent(String value) {
@@ -482,6 +519,7 @@ public class RagService {
         snippet.setPosition(meta(candidate.segment, "position"));
         snippet.setSource(meta(candidate.segment, "source"));
         snippet.setType(meta(candidate.segment, "type"));
+        snippet.setIndexVersion(meta(candidate.segment, "indexVersion"));
         return snippet;
     }
 

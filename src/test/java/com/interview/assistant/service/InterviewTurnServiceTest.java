@@ -55,7 +55,7 @@ class InterviewTurnServiceTest {
                         default -> null;
                     };
                 });
-        InterviewTurnService service = new InterviewTurnService(repository);
+        InterviewTurnService service = new InterviewTurnService(repository, null);
         InterviewTurnAssessment assessment = new InterviewTurnAssessment();
         assessment.setOverallSignal("strong");
 

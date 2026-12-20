@@ -134,6 +134,8 @@ public class InterviewChatService {
         InterviewSession session = sessions.computeIfAbsent(sessionId, id -> buildOrRestoreSession(id, questions, resume, company, department));
 
         synchronized (session) {
+            UserIntent previousIntent = session.state != null ? session.state.getLastUserIntent() : null;
+            int previousQuestionOrder = session.state != null ? session.state.getCurrentQuestionOrder() : 0;
             if (idempotent) {
                 ChatRuntimeResult replay = replayCompletedTurn(sessionId, effectiveTurnId);
                 if (replay != null) return replay;
@@ -162,7 +164,9 @@ public class InterviewChatService {
             persistMessage(sessionId, userMessage, text, session.questions, session.resume,
                     session.company, session.department, session.plan, state.getCurrentQuestionOrder(), state,
                     effectiveTurnId);
-            recordTurn(sessionId, effectiveTurnId, session.plan, userMessage, result);
+            boolean hintUsed = (previousIntent == UserIntent.ASK_FOR_HINT || previousIntent == UserIntent.ASK_FOR_ANSWER)
+                    && previousQuestionOrder == result.answeredQuestionOrder();
+            recordTurn(sessionId, effectiveTurnId, session.plan, userMessage, result, hintUsed);
             session.state = state;
             session.currentQuestionOrder = state.getCurrentQuestionOrder();
             session.memory.add(UserMessage.from(userMessage));
@@ -189,7 +193,7 @@ public class InterviewChatService {
                     : cached != null ? cached.questions : formatQuestions(input.plan());
             persistMessage(sessionId, input.userMessage(), done.reply(), questions, input.resume(),
                     input.company(), input.department(), input.plan(), state.getCurrentQuestionOrder(), state, null);
-            recordTurn(sessionId, null, input.plan(), input.userMessage(), done);
+            recordTurn(sessionId, null, input.plan(), input.userMessage(), done, false);
             sessions.remove(sessionId);
         });
         InterviewState finalState = result.state();
@@ -215,14 +219,14 @@ public class InterviewChatService {
     }
 
     private void recordTurn(String sessionId, String turnId, InterviewPlan plan, String userMessage,
-                            InterviewerOrchestratorService.OrchestratorResult result) {
+                            InterviewerOrchestratorService.OrchestratorResult result, boolean hintUsed) {
         if (turnService == null || result == null || result.state() == null) return;
         if (result.state().getLastUserIntent() != UserIntent.ANSWER) return;
         int order = result.answeredQuestionOrder();
         if (order <= 0) order = result.state().getCurrentQuestionOrder();
         String question = interviewerOrchestratorService.summarizeCurrentQuestion(plan, order);
         turnService.record(sessionId, turnId, order, question, userMessage, result.reply(),
-                result.assessment(), false);
+                result.assessment(), hintUsed);
     }
 
     private String formatQuestions(InterviewPlan plan) {

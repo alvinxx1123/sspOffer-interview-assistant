@@ -185,6 +185,9 @@ export const api = {
     }),
   getInterviewTurns: (sessionId) =>
     request(`/interviews/chat-sessions/${encodeURIComponent(sessionId)}/turns`),
+  getLearningProgress: () => request('/interviews/learning-progress', {}, true),
+  deleteLearningProgress: (id) =>
+    request(`/interviews/learning-progress/${id}`, { method: 'DELETE' }),
   chatSession: (sessionId, userMessage, turnId) =>
     request('/interviews/chat-session', {
       method: 'POST',

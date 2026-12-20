@@ -15,6 +15,7 @@ public class RagRetrievedSnippet {
     private String source;
     private String type;
     private String experienceId;
+    private String indexVersion;
 
     public int getRank() { return rank; }
     public void setRank(int rank) { this.rank = rank; }
@@ -42,4 +43,6 @@ public class RagRetrievedSnippet {
     public void setType(String type) { this.type = type; }
     public String getExperienceId() { return experienceId; }
     public void setExperienceId(String experienceId) { this.experienceId = experienceId; }
+    public String getIndexVersion() { return indexVersion; }
+    public void setIndexVersion(String indexVersion) { this.indexVersion = indexVersion; }
 }
