@@ -13,7 +13,20 @@ public class CodeExecutionCapability {
         this.codeExecutionService = codeExecutionService;
     }
 
+    /** 未审批调用默认拒绝，模型工具不能绕过用户确认直接执行。 */
     public AgentToolResult run(String language, String code) {
+        return execute(language, code, false);
+    }
+
+    /** 只有用户明确点击执行或完成 MCP 审批后才可进入此入口。 */
+    public AgentToolResult runApproved(String language, String code) {
+        return execute(language, code, true);
+    }
+
+    private AgentToolResult execute(String language, String code, boolean approved) {
+        if (!approved) {
+            return AgentToolResult.error("code_execution", "代码执行需要用户确认或在 MCP 中完成审批。");
+        }
         if (code == null || code.isBlank()) {
             return AgentToolResult.error("code_execution", "代码为空，无法执行。");
         }

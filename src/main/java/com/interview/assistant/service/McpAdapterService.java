@@ -123,7 +123,7 @@ public class McpAdapterService {
                         agentToolResultSchema(),
                         false,
                         true,
-                        args -> codeExecutionCapability.run(requiredString(args, "language"), requiredString(args, "code"))
+                        args -> codeExecutionCapability.runApproved(requiredString(args, "language"), requiredString(args, "code"))
                 )
         );
         Map<String, StableTool> byName = new LinkedHashMap<>();

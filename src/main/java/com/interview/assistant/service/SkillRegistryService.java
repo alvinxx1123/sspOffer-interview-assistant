@@ -106,6 +106,7 @@ public class SkillRegistryService {
             throw new IllegalStateException("skill manifest name 与目录不一致: " + directoryName + " != " + manifest.getName());
         }
         requireList(manifest.getExamples(), "examples", directoryName);
+        requireList(manifest.getTriggers(), "triggers", directoryName);
         requireList(manifest.getToolScopes(), "toolScopes", directoryName);
         requireList(manifest.getPermissions(), "permissions", directoryName);
         requireList(manifest.getForbidden(), "forbidden", directoryName);

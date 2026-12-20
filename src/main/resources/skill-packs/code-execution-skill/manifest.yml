@@ -1,6 +1,23 @@
 name: code-execution-skill
 version: 1.0.0
 description: Run or compile user-provided code only after an explicit execution request and required approval.
+triggers:
+  - "帮我运行"
+  - "请运行"
+  - "运行这段"
+  - "执行这段"
+  - "编译这段"
+  - "跑一下"
+  - "run code"
+negativeTriggers:
+  - "不要运行"
+  - "别运行"
+  - "不要执行"
+  - "只解释"
+  - "不执行"
+  - "do not run"
+  - "don't run"
+
 examples:
   - 帮我运行这段 Java 代码并解释 stdout
   - 编译这段代码，看看 stderr 为什么报错

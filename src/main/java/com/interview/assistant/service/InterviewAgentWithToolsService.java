@@ -35,6 +35,7 @@ public class InterviewAgentWithToolsService {
     private final AlgorithmCapability algorithmCapability;
     private final SkillActivationService skillActivationService;
     private final AgentRunTraceService traceService;
+    private final ToolRegistryService toolRegistryService;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Map<String, AssistantWithTools> assistantCache = new ConcurrentHashMap<>();
 
@@ -44,7 +45,8 @@ public class InterviewAgentWithToolsService {
                                           CodeExecutionTools codeExecutionTools,
                                           AlgorithmCapability algorithmCapability,
                                           SkillActivationService skillActivationService,
-                                          AgentRunTraceService traceService) {
+                                          AgentRunTraceService traceService,
+                                          ToolRegistryService toolRegistryService) {
         this.chatModel = chatModel;
         this.interviewRetrievalTools = interviewRetrievalTools;
         this.algorithmPracticeTools = algorithmPracticeTools;
@@ -52,6 +54,7 @@ public class InterviewAgentWithToolsService {
         this.algorithmCapability = algorithmCapability;
         this.skillActivationService = skillActivationService;
         this.traceService = traceService;
+        this.toolRegistryService = toolRegistryService;
     }
 
     public interface AssistantWithTools {
@@ -114,14 +117,13 @@ public class InterviewAgentWithToolsService {
     private List<Object> toolsFor(ActivatedSkillSet skills) {
         List<Object> tools = new ArrayList<>();
         List<String> scopes = skills.getToolScopes();
-        if (scopes.contains(SkillActivationService.TOOL_SCOPE_INTERVIEW)) {
+        if (scopes.contains(SkillActivationService.TOOL_SCOPE_INTERVIEW)
+                && toolRegistryService.canUseScope(SkillActivationService.TOOL_SCOPE_INTERVIEW, skills.getPermissions())) {
             tools.add(interviewRetrievalTools);
         }
-        if (scopes.contains(SkillActivationService.TOOL_SCOPE_ALGORITHM)) {
+        if (scopes.contains(SkillActivationService.TOOL_SCOPE_ALGORITHM)
+                && toolRegistryService.canUseScope(SkillActivationService.TOOL_SCOPE_ALGORITHM, skills.getPermissions())) {
             tools.add(algorithmPracticeTools);
-        }
-        if (tools.isEmpty()) {
-            tools.add(interviewRetrievalTools);
         }
         return tools;
     }
@@ -142,6 +144,7 @@ public class InterviewAgentWithToolsService {
         request.put("message", message);
         request.put("activatedSkillIds", skills.getSkillIds());
         request.put("toolScopes", skills.getToolScopes());
+        request.put("permissions", skills.getPermissions());
         return safeJson(request);
     }
 

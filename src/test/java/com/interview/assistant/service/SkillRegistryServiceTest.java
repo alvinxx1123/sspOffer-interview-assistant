@@ -24,6 +24,7 @@ class SkillRegistryServiceTest {
             assertFalse(manifest.getVersion().isBlank());
             assertFalse(manifest.getDescription().isBlank());
             assertFalse(manifest.getExamples().isEmpty());
+            assertFalse(manifest.getTriggers().isEmpty());
             assertFalse(manifest.getToolScopes().isEmpty());
             assertFalse(manifest.getPermissions().isEmpty());
             assertFalse(manifest.getForbidden().isEmpty());
@@ -32,6 +33,14 @@ class SkillRegistryServiceTest {
         assertEquals(List.of("algorithm"), registry.require("algorithm-practice-skill").getToolScopes());
         assertEquals(List.of("code"), registry.require("code-execution-skill").getToolScopes());
         assertTrue(registry.find("missing-skill").isEmpty());
+
+        ToolRegistryService tools = new ToolRegistryService();
+        for (SkillManifest manifest : manifests) {
+            for (String scope : manifest.getToolScopes()) {
+                assertTrue(tools.canUseScope(scope, manifest.getPermissions()),
+                        "技能未授予工具范围所需权限: " + manifest.getName() + " / " + scope);
+            }
+        }
     }
 
     @Test
@@ -48,6 +57,7 @@ class SkillRegistryServiceTest {
         manifest.setVersion("1.0.0");
         manifest.setDescription("test manifest");
         manifest.setExamples(List.of("example"));
+        manifest.setTriggers(List.of("触发词"));
         manifest.setToolScopes(List.of("interview"));
         manifest.setPermissions(List.of("interview.read"));
         manifest.setForbidden(List.of("fabrication"));

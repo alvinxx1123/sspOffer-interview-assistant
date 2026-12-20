@@ -27,7 +27,16 @@ class SkillActivationServiceTest {
 
         assertTrue(skills.getSkillIds().contains("code-execution-skill"));
         assertTrue(skills.getToolScopes().contains(SkillActivationService.TOOL_SCOPE_CODE));
+        assertTrue(skills.getPermissions().contains("code.execute"));
         assertTrue(skills.getPromptAddendum().contains("runCode"));
+    }
+
+    @Test
+    void shouldNotActivateCodeExecutionWhenUserExplicitlyRefusesIt() {
+        var skills = service.activateForTools("不要运行代码，只解释报错");
+
+        assertFalse(skills.getSkillIds().contains("code-execution-skill"));
+        assertFalse(skills.getToolScopes().contains(SkillActivationService.TOOL_SCOPE_CODE));
     }
 
     @Test
@@ -38,6 +47,18 @@ class SkillActivationServiceTest {
         assertTrue(skills.getSkillIds().contains("interview-evaluation-skill"));
         assertTrue(skills.getToolScopes().contains(SkillActivationService.TOOL_SCOPE_INTERVIEW));
         assertTrue(skills.getPromptAddendum().contains("亮点和不足要具体"));
+    }
+
+    @Test
+    void everyManifestExampleShouldActivateItsOwnSkill() {
+        var skillPackService = new SkillPackService(new SkillRegistryService());
+        for (var manifest : skillPackService.listManifests()) {
+            for (String example : manifest.getExamples()) {
+                var skills = service.activateForTools(example);
+                assertTrue(skills.getSkillIds().contains(manifest.getName()),
+                        "示例未能触发技能 " + manifest.getName() + ": " + example);
+            }
+        }
     }
 
     @Test

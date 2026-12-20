@@ -8,11 +8,14 @@ public class ActivatedSkillSet {
 
     private final List<String> skillIds;
     private final List<String> toolScopes;
+    private final List<String> permissions;
     private final String promptAddendum;
 
-    public ActivatedSkillSet(List<String> skillIds, List<String> toolScopes, String promptAddendum) {
+    public ActivatedSkillSet(List<String> skillIds, List<String> toolScopes,
+                             List<String> permissions, String promptAddendum) {
         this.skillIds = copy(skillIds);
         this.toolScopes = copy(toolScopes);
+        this.permissions = copy(permissions);
         this.promptAddendum = promptAddendum != null ? promptAddendum : "";
     }
 
@@ -24,12 +27,17 @@ public class ActivatedSkillSet {
         return toolScopes;
     }
 
+    public List<String> getPermissions() {
+        return permissions;
+    }
+
     public String getPromptAddendum() {
         return promptAddendum;
     }
 
     public String cacheKey() {
-        return String.join("|", toolScopes);
+        return String.join("|", skillIds) + "::" + String.join("|", toolScopes)
+                + "::" + String.join("|", permissions);
     }
 
     private static List<String> copy(List<String> values) {
