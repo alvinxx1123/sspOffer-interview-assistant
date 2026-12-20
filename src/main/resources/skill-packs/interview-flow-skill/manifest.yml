@@ -1,0 +1,19 @@
+name: interview-flow-skill
+version: 1.0.0
+description: Control interview pacing, current-question follow-up, and explicit switching between interview and coaching modes.
+examples:
+  - 继续追问我刚才回答里的缓存一致性
+  - 我不会这题，请先讲解
+toolScopes:
+  - interview
+permissions:
+  - interview.sessions.read
+  - interview.sessions.advance
+  - rag.evidence.read
+forbidden:
+  - 重复朗读用户已经看到的完整题单
+  - 单次回复跨题或连续提出多个问题
+  - 用户未请求讲解时主动切到答疑模式
+evalCases:
+  - "agent-evals/regression-cases.json#interview-followup-*"
+  - "agent-evals/regression-cases.json#coach-switch-*"

@@ -1,5 +1,6 @@
 package com.interview.assistant.service;
 
+import com.interview.assistant.model.SkillManifest;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
@@ -13,10 +14,24 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class SkillPackService {
 
+    private final SkillRegistryService registry;
     private final Map<String, String> markdownCache = new ConcurrentHashMap<>();
     private final Map<String, String> fileCache = new ConcurrentHashMap<>();
 
+    public SkillPackService(SkillRegistryService registry) {
+        this.registry = registry;
+    }
+
+    public List<SkillManifest> listManifests() {
+        return registry.list();
+    }
+
+    public SkillManifest getManifest(String skillId) {
+        return registry.require(skillId);
+    }
+
     public String getMarkdown(String skillId) {
+        registry.require(skillId);
         return markdownCache.computeIfAbsent(skillId, this::loadMarkdown);
     }
 
@@ -25,10 +40,12 @@ public class SkillPackService {
     }
 
     public String getReference(String skillId, String fileName) {
+        registry.require(skillId);
         return loadSkillFile(skillId, "references/" + fileName);
     }
 
     public String getTemplate(String skillId, String fileName) {
+        registry.require(skillId);
         return loadSkillFile(skillId, "templates/" + fileName);
     }
 

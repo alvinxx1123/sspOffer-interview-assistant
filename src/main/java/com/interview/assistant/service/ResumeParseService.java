@@ -37,7 +37,7 @@ public class ResumeParseService {
     private static final Logger log = LoggerFactory.getLogger(ResumeParseService.class);
     private static final String ZHIPU_VISION_URL = "https://open.bigmodel.cn/api/paas/v4/chat/completions";
 
-    @Value("${zhipu.apiKey:}")
+    @Value("${app.ocr.api-key:${zhipu.apiKey:}}")
     private String apiKey;
 
     @Value("${zhipu.visionModel:glm-4v-plus}")

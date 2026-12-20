@@ -1,9 +1,9 @@
 package com.interview.assistant.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.assistant.entity.InterviewChatMessage;
 import com.interview.assistant.entity.InterviewChatSession;
@@ -20,133 +20,40 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
- * 多 Agent 分工：
- * - 出题：已由 InterviewAgentService 负责（深挖题生成）
- * - 答疑 Agent：给某题参考答案
- * - 教练 Agent：对回答打分、给反馈、给追问与补强计划
+ * 会话结束后的后台报告与历史对比服务。
  */
 @Service
 public class InterviewCoachingService {
 
     private static final Logger log = LoggerFactory.getLogger(InterviewCoachingService.class);
 
+    public static final String REPORT_PENDING = "PENDING";
+    public static final String REPORT_GENERATING = "GENERATING";
+    public static final String REPORT_COMPLETED = "COMPLETED";
+    public static final String REPORT_FAILED = "FAILED";
+    public static final String REPORT_INSUFFICIENT = "INSUFFICIENT";
+
     private final ChatLanguageModel coachModel;
-    private final RagService ragService;
     private final InterviewChatSessionRepository sessionRepository;
     private final InterviewChatMessageRepository messageRepository;
     private final SkillPackService skillPackService;
+    private final InterviewScoringAgentService interviewScoringAgentService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public InterviewCoachingService(@Qualifier("interviewChatModel") ChatLanguageModel coachModel,
-                                   RagService ragService,
                                    InterviewChatSessionRepository sessionRepository,
                                    InterviewChatMessageRepository messageRepository,
-                                   SkillPackService skillPackService) {
+                                   SkillPackService skillPackService,
+                                   InterviewScoringAgentService interviewScoringAgentService) {
         this.coachModel = coachModel;
-        this.ragService = ragService;
         this.sessionRepository = sessionRepository;
         this.messageRepository = messageRepository;
         this.skillPackService = skillPackService;
-    }
-
-    public interface AnswerAgent {
-        @SystemMessage("""
-            角色：你是资深面试答疑教练。
-            任务：给出某道面试题的参考答案要点，面向候选人复习。
-            要求：只给核心要点，尽量结构化（1)(2)(3)），控制在 250 字以内；不要长篇大论；不要开场白。
-            格式：禁止使用 markdown 符号，例如 *、**、#、-；直接使用普通中文分点。
-            """)
-        @UserMessage("""
-            题目：{{question}}
-
-            候选人简历要点：
-            {{resume}}
-
-            相关面经参考（可能为空）：
-            {{rag}}
-
-            【答题点评补充规则】
-            {{evaluation_skill}}
-
-            请给参考答案要点：
-            """)
-        String answer(@V("question") String question, @V("resume") String resume, @V("rag") String rag,
-                      @V("evaluation_skill") String evaluation_skill);
-    }
-
-    public interface FollowupAgent {
-        @SystemMessage("""
-            角色：你是大厂面试官。
-            任务：根据题目与候选人回答，生成 2-4 个更狠的追问（Why/How/边界/故障）。
-            要求：每条追问 40 字以内；只输出编号列表；不要开场白。
-            """)
-        @UserMessage("""
-            题目：{{question}}
-
-            候选人回答：
-            {{answer}}
-
-            相关面经参考（可能为空）：
-            {{rag}}
-
-            【面试流程补充规则】
-            {{flow_skill}}
-
-            输出追问：
-            """)
-        String followups(@V("question") String question, @V("answer") String answer, @V("rag") String rag,
-                         @V("flow_skill") String flow_skill);
-    }
-
-    public interface EvaluationAgent {
-        @SystemMessage("""
-            角色：你是面试教练，负责对候选人的回答打分并给建议。
-            任务：对主观/场景题回答进行维度评分，并给出改进建议、短板与补强方向。
-            语言要求：所有内容必须使用中文。JSON 的键名保持英文，但 summary、strengths、weaknesses、improvements、keyPointsMissing、studyTopics 的值必须全部是中文，禁止输出英文句子。
-            输出：严格输出 JSON（不要 markdown），字段如下：
-            {
-              "scores": {
-                "correctness": 0-5,
-                "depth": 0-5,
-                "structure": 0-5,
-                "communication": 0-5,
-                "risk": 0-5
-              },
-              "overall": 0-100,
-              "strengths": ["..."],
-              "weaknesses": ["..."],
-              "improvements": ["..."],
-              "keyPointsMissing": ["..."],
-              "studyTopics": ["..."],
-              "summary": "一句话总结"
-            }
-            评分准则：60 分=覆盖部分关键点但偏浅；100 分=关键点全、理解深、有权衡、有落地。
-            """)
-        @UserMessage("""
-            题目：{{question}}
-
-            候选人回答：
-            {{answer}}
-
-            候选人简历要点：
-            {{resume}}
-
-            相关面经参考（可能为空）：
-            {{rag}}
-
-            【评分补充规则】
-            {{evaluation_skill}}
-
-            请按要求输出 JSON：
-            """)
-        String evaluate(@V("question") String question, @V("answer") String answer, @V("resume") String resume, @V("rag") String rag,
-                        @V("evaluation_skill") String evaluation_skill);
+        this.interviewScoringAgentService = interviewScoringAgentService;
     }
 
     public interface ChineseRewriteAgent {
@@ -203,44 +110,8 @@ public class InterviewCoachingService {
                        @V("history_skill") String history_skill);
     }
 
-    private volatile AnswerAgent answerAgent;
-    private volatile FollowupAgent followupAgent;
-    private volatile EvaluationAgent evaluationAgent;
     private volatile ChineseRewriteAgent chineseRewriteAgent;
     private volatile HistoryComparisonAdviceAgent historyComparisonAdviceAgent;
-
-    private AnswerAgent answerAgent() {
-        if (answerAgent == null) {
-            synchronized (this) {
-                if (answerAgent == null) {
-                    answerAgent = AiServices.builder(AnswerAgent.class).chatLanguageModel(coachModel).build();
-                }
-            }
-        }
-        return answerAgent;
-    }
-
-    private FollowupAgent followupAgent() {
-        if (followupAgent == null) {
-            synchronized (this) {
-                if (followupAgent == null) {
-                    followupAgent = AiServices.builder(FollowupAgent.class).chatLanguageModel(coachModel).build();
-                }
-            }
-        }
-        return followupAgent;
-    }
-
-    private EvaluationAgent evaluationAgent() {
-        if (evaluationAgent == null) {
-            synchronized (this) {
-                if (evaluationAgent == null) {
-                    evaluationAgent = AiServices.builder(EvaluationAgent.class).chatLanguageModel(coachModel).build();
-                }
-            }
-        }
-        return evaluationAgent;
-    }
 
     private ChineseRewriteAgent chineseRewriteAgent() {
         if (chineseRewriteAgent == null) {
@@ -266,34 +137,24 @@ public class InterviewCoachingService {
         return historyComparisonAdviceAgent;
     }
 
-    public String answerQuestion(String question, String resume, String company, String department) {
-        String rag = buildRag(question, company, department);
-        String r = resume != null ? resume : "";
-        String evaluationSkill = skillPackService.getPromptAddendum("interview-evaluation-skill");
-        return answerAgent().answer(question, truncate(r, 1500), rag, evaluationSkill);
-    }
-
-    public String generateFollowups(String question, String answer, String company, String department) {
-        String rag = buildRag(question + " " + answer, company, department);
-        String flowSkill = skillPackService.getPromptAddendum("interview-flow-skill");
-        return followupAgent().followups(question, truncate(answer, 1500), rag, flowSkill);
-    }
-
-    public JsonNode evaluateAnswer(String question, String answer, String resume, String company, String department) {
-        String rag = buildRag(question + " " + answer, company, department);
-        String evaluationSkill = skillPackService.getPromptAddendum("interview-evaluation-skill");
-        String json = evaluationAgent().evaluate(question, truncate(answer, 2000), truncate(resume, 1500), rag, evaluationSkill);
-        JsonNode parsed = safeParseJson(json);
-        return normalizeEvaluationToChinese(parsed);
-    }
-
     /** 生成本场面试报告（结束后异步调用）：总评 + 历史对比（进步/退步数值化） */
     @Async
     public void generateSessionReportAsync(String sessionId) {
+        sessionRepository.findBySessionId(sessionId).ifPresent(session -> {
+            session.setReportStatus(REPORT_GENERATING);
+            session.setReportError(null);
+            sessionRepository.save(session);
+        });
         try {
             generateSessionReport(sessionId);
         } catch (Exception e) {
             log.error("generateSessionReportAsync failed sessionId={}", sessionId, e);
+            sessionRepository.findBySessionId(sessionId).ifPresent(session -> {
+                session.setReportStatus(REPORT_FAILED);
+                session.setReportError(e.getMessage() != null ? e.getMessage() : "报告生成失败");
+                session.setReportSummary("报告生成失败，请检查模型配置或服务日志。");
+                sessionRepository.save(session);
+            });
         }
     }
 
@@ -302,13 +163,23 @@ public class InterviewCoachingService {
         if (s == null) return;
 
         List<InterviewChatMessage> msgs = messageRepository.findBySession_IdOrderBySortOrderAscIdAsc(s.getId());
-        if (msgs == null || msgs.isEmpty()) return;
+        if (msgs == null || msgs.isEmpty()) {
+            s.setReportSummary("尚无有效作答，未生成评分。");
+            s.setReportStatus(REPORT_INSUFFICIENT);
+            s.setReportError(null);
+            sessionRepository.save(s);
+            return;
+        }
 
         String transcript = buildSessionTranscript(msgs);
-        if (transcript.isBlank()) return;
+        if (transcript.isBlank()) {
+            s.setReportStatus(REPORT_INSUFFICIENT);
+            s.setReportError(null);
+            sessionRepository.save(s);
+            return;
+        }
 
-        String pseudoQuestion = "请基于本场完整模拟面试的所有题目与候选人回答，对整场面试表现进行综合评估";
-        JsonNode eval = evaluateAnswer(pseudoQuestion, transcript, s.getResume(), s.getCompany(), s.getDepartment());
+        JsonNode eval = interviewScoringAgentService.evaluateSession(transcript, s.getResume());
 
         int overall = eval.path("overall").asInt(0);
         String summary = zh(eval.path("summary").asText(""));
@@ -340,6 +211,8 @@ public class InterviewCoachingService {
         s.setImprovementDelta(delta);
         s.setReportJson(reportJson);
         s.setReportSummary(summary);
+        s.setReportStatus(REPORT_COMPLETED);
+        s.setReportError(null);
         sessionRepository.save(s);
     }
 
@@ -383,14 +256,6 @@ public class InterviewCoachingService {
         return session;
     }
 
-    private String buildRag(String query, String company, String department) {
-        String c = (company != null && !company.isBlank()) ? company.trim() : null;
-        String d = (department != null && !department.isBlank()) ? department.trim() : null;
-        List<String> relevant = ragService.search(query, c, d, 5);
-        if (relevant.isEmpty()) return "";
-        return String.join("\n\n---\n\n", relevant.stream().map(t -> t.length() > 500 ? t.substring(0, 500) + "..." : t).toList());
-    }
-
     private JsonNode safeParseJson(String s) {
         if (s == null) return objectMapper.createObjectNode();
         String text = s.trim();
@@ -412,10 +277,10 @@ public class InterviewCoachingService {
         boolean hasUserAnswer = false;
         for (InterviewChatMessage msg : msgs) {
             if ("assistant".equals(msg.getRole())) {
-                sb.append("第").append(round).append("轮面试官：").append(truncate(msg.getContent(), 1200)).append("\n");
+                sb.append("第").append(round).append("轮面试官：").append(msg.getContent()).append("\n");
             } else if ("user".equals(msg.getRole())) {
                 hasUserAnswer = true;
-                sb.append("第").append(round).append("轮候选人：").append(truncate(msg.getContent(), 1600)).append("\n\n");
+                sb.append("第").append(round).append("轮候选人：").append(msg.getContent()).append("\n\n");
                 round++;
             }
         }
@@ -423,62 +288,14 @@ public class InterviewCoachingService {
     }
 
     private ObjectNode normalizeEvaluationToChinese(JsonNode eval) {
-        JsonNode localized = localizeEvaluationIfNeeded(eval);
+        if (eval instanceof ObjectNode objectNode) {
+            return objectNode;
+        }
         ObjectNode node = objectMapper.createObjectNode();
-        JsonNode scores = localized.path("scores");
-        ObjectNode scoreNode = objectMapper.createObjectNode();
-        scoreNode.put("correctness", scores.path("correctness").asInt(0));
-        scoreNode.put("depth", scores.path("depth").asInt(0));
-        scoreNode.put("structure", scores.path("structure").asInt(0));
-        scoreNode.put("communication", scores.path("communication").asInt(0));
-        scoreNode.put("risk", scores.path("risk").asInt(0));
-        node.set("scores", scoreNode);
-        node.put("overall", localized.path("overall").asInt(0));
-        node.set("strengths", toChineseArray(localized.path("strengths")));
-        node.set("weaknesses", toChineseArray(localized.path("weaknesses")));
-        node.set("improvements", toChineseArray(localized.path("improvements")));
-        node.set("keyPointsMissing", toChineseArray(localized.path("keyPointsMissing")));
-        node.set("studyTopics", toChineseArray(localized.path("studyTopics")));
-        node.put("summary", zh(localized.path("summary").asText("")));
+        if (eval != null && eval.isObject()) {
+            node.setAll((ObjectNode) eval);
+        }
         return node;
-    }
-
-    private JsonNode localizeEvaluationIfNeeded(JsonNode eval) {
-        if (eval == null || !eval.isObject()) return objectMapper.createObjectNode();
-        if (!containsEnglishNarrative(eval)) {
-            return eval;
-        }
-        try {
-            String rewritten = chineseRewriteAgent().rewrite(toJson(eval));
-            JsonNode parsed = safeParseJson(rewritten);
-            if (parsed != null && parsed.isObject()) {
-                return parsed;
-            }
-        } catch (Exception e) {
-            log.warn("中文化评分结果失败，继续使用原始结果", e);
-        }
-        return eval;
-    }
-
-    private boolean containsEnglishNarrative(JsonNode eval) {
-        return hasEnglish(eval.path("summary").asText(""))
-                || arrayContainsEnglish(eval.path("strengths"))
-                || arrayContainsEnglish(eval.path("weaknesses"))
-                || arrayContainsEnglish(eval.path("improvements"))
-                || arrayContainsEnglish(eval.path("keyPointsMissing"))
-                || arrayContainsEnglish(eval.path("studyTopics"));
-    }
-
-    private boolean arrayContainsEnglish(JsonNode array) {
-        if (array == null || !array.isArray()) return false;
-        for (JsonNode item : array) {
-            if (hasEnglish(item.asText(""))) return true;
-        }
-        return false;
-    }
-
-    private boolean hasEnglish(String text) {
-        return text != null && text.matches(".*[A-Za-z]{3,}.*");
     }
 
     private ArrayNode toChineseArray(JsonNode source) {
@@ -486,8 +303,9 @@ public class InterviewCoachingService {
         if (source != null && source.isArray()) {
             for (JsonNode item : source) {
                 String text = zh(item.asText(""));
-                if (text.isBlank() || "...".equals(text)) continue;
-                arr.add(text);
+                if (!text.isBlank()) {
+                    arr.add(text);
+                }
             }
         }
         return arr;
@@ -501,6 +319,11 @@ public class InterviewCoachingService {
                                               int historyCount) {
         ObjectNode comparison = objectMapper.createObjectNode();
         comparison.put("historySampleSize", historyCount);
+        if (historyCount == 0) {
+            comparison.put("currentOverall", currentReport.path("overall").asInt(0));
+            comparison.put("summary", "本场为能力基线，暂无可比较的历史成绩。");
+            return comparison;
+        }
         comparison.put("previousAverageOverall", meanOverall);
         comparison.put("currentOverall", currentReport.path("overall").asInt(0));
         comparison.put("overallDelta", deltaOverall);
@@ -514,8 +337,10 @@ public class InterviewCoachingService {
         String[] names = {"正确性", "技术深度", "回答结构", "表达沟通", "风险意识"};
 
         for (int i = 0; i < keys.length; i++) {
-            double avg = averageHistoricalDimension(history, currentSessionId, keys[i]);
-            int current = currentReport.path("scores").path(keys[i]).asInt(0);
+            Double avg = averageHistoricalDimension(history, currentSessionId, keys[i]);
+            JsonNode dimension = currentReport.path("scores").path(keys[i]);
+            if (avg == null || !dimension.isNumber()) continue;
+            int current = dimension.asInt();
             double diff = roundOneDecimal(current - avg);
             dimensionDelta.put(keys[i], diff);
             if (diff >= 0.6) {
@@ -584,7 +409,7 @@ public class InterviewCoachingService {
         return suggestions;
     }
 
-    private double averageHistoricalDimension(List<InterviewChatSession> history, String currentSessionId, String key) {
+    private Double averageHistoricalDimension(List<InterviewChatSession> history, String currentSessionId, String key) {
         double sum = 0;
         int count = 0;
         for (InterviewChatSession session : history) {
@@ -596,7 +421,7 @@ public class InterviewCoachingService {
                 count++;
             }
         }
-        return count > 0 ? sum / count : 0;
+        return count > 0 ? sum / count : null;
     }
 
     private double roundOneDecimal(double value) {

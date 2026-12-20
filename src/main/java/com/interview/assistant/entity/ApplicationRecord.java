@@ -23,6 +23,10 @@ public class ApplicationRecord {
     @Column(nullable = false)
     private String status;
 
+    private String department;
+    private String position;
+    private Long resumeId;
+
     private String notes;
 
     private LocalDateTime createdAt = LocalDateTime.now();
@@ -36,6 +40,12 @@ public class ApplicationRecord {
     public void setAppliedAt(LocalDate appliedAt) { this.appliedAt = appliedAt; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getDepartment() { return department; }
+    public void setDepartment(String department) { this.department = department; }
+    public String getPosition() { return position; }
+    public void setPosition(String position) { this.position = position; }
+    public Long getResumeId() { return resumeId; }
+    public void setResumeId(Long resumeId) { this.resumeId = resumeId; }
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
     public LocalDateTime getCreatedAt() { return createdAt; }

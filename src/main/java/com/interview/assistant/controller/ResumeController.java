@@ -35,6 +35,7 @@ public class ResumeController {
         }
         try {
             String content = resumeParseService.parseResume(file);
+            if (content.isBlank()) return unreadableResume();
             return ResponseEntity.ok(Map.of("content", content));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage() != null ? e.getMessage() : "解析失败"));
@@ -55,6 +56,7 @@ public class ResumeController {
         }
         try {
             String content = resumeParseService.parseResume(file);
+            if (content.isBlank()) return unreadableResume();
             byte[] fileData = file.getBytes();
             String contentType = file.getContentType();
             if (contentType == null) contentType = "application/pdf";
@@ -72,6 +74,10 @@ public class ResumeController {
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage() != null ? e.getMessage() : "上传失败"));
         }
+    }
+
+    private ResponseEntity<?> unreadableResume() {
+        return ResponseEntity.unprocessableEntity().body(Map.of("error", "未提取到文字，请上传有文本层的 PDF、图片或粘贴简历。"));
     }
 
     /** 下载简历文件 */

@@ -1,0 +1,18 @@
+name: history-comparison-skill
+version: 1.0.0
+description: Compare current and historical interview scores by dimension and produce evidence-based progress guidance.
+examples:
+  - 对比这次和上次面试哪里进步了
+  - 根据历史记录找出我的退步项
+toolScopes:
+  - interview
+permissions:
+  - interview.history.read
+  - interview.evaluations.read
+forbidden:
+  - 只比较总分而忽略评分维度
+  - 历史样本不足时强行下结论
+  - 编造不存在的历史记录
+evalCases:
+  - "history-comparison:dimension-delta"
+  - "history-comparison:insufficient-history"

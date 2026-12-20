@@ -1,6 +1,7 @@
 package com.interview.assistant.capability;
 
 import com.interview.assistant.entity.AlgorithmQuestion;
+import com.interview.assistant.model.AgentToolResult;
 import com.interview.assistant.repository.AlgorithmQuestionRepository;
 import com.interview.assistant.service.AlgorithmProblemSearchService;
 import com.interview.assistant.service.LeetcodeSlugMapping;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Component;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 @Component
@@ -27,14 +29,14 @@ public class AlgorithmCapability {
         this.algorithmProblemSearchService = algorithmProblemSearchService;
     }
 
-    public String list(String difficulty) {
+    public AgentToolResult list(String difficulty) {
         List<AlgorithmQuestion> list;
         boolean wantOne = (difficulty == null || difficulty.isBlank() || difficulty.contains("算法题") || difficulty.contains("来道题"));
         if (wantOne) {
             list = algorithmQuestionRepository.findAll();
             if (!list.isEmpty()) {
                 AlgorithmQuestion one = list.get(new Random().nextInt(list.size()));
-                return "已从本地题库随机抽取一道题（仅此一道，请原样输出本站在线 IDE 链接）：\n" + formatQuestionWithLinks(one);
+                return resultForQuestion(one, "已从本地题库随机抽取一道题。");
             }
         }
         if (difficulty != null && !difficulty.isBlank()) {
@@ -43,19 +45,22 @@ public class AlgorithmCapability {
             list = algorithmQuestionRepository.findAll();
         }
         if (list.isEmpty()) {
-            return "当前题库暂无题目。可提醒用户到在线 IDE 添加题目。";
+            return AgentToolResult.error("algorithm_list", "当前题库暂无题目。可提醒用户到在线 IDE 添加题目。");
         }
-        StringBuilder sb = new StringBuilder();
+        AgentToolResult out = AgentToolResult.ok("algorithm_list", "已找到 " + list.size() + " 道算法题。");
         for (AlgorithmQuestion q : list) {
-            sb.append(String.format("ID:%d 标题:%s 难度:%s", q.getId(), q.getTitle(), q.getDifficulty() != null ? q.getDifficulty() : "-"));
-            sb.append("\n");
+            out.addItem(Map.of(
+                    "id", q.getId(),
+                    "title", safe(q.getTitle()),
+                    "difficulty", safe(q.getDifficulty())
+            ));
         }
-        return sb.toString().trim();
+        return out;
     }
 
-    public String findByTitle(String title) {
+    public AgentToolResult findByTitle(String title) {
         if (title == null || title.isBlank()) {
-            return "请提供题目标题或关键词，例如：搜索插入位置、反转链表、LRU缓存。";
+            return AgentToolResult.error("algorithm_question", "请提供题目标题或关键词，例如：搜索插入位置、反转链表、LRU缓存。");
         }
         String keyword = title.trim();
         List<AlgorithmQuestion> list = algorithmQuestionRepository.findByTitleContainingIgnoreCase(keyword);
@@ -63,29 +68,46 @@ public class AlgorithmCapability {
             String link = algorithmProblemSearchService.searchProblemLink(keyword).orElse(null);
             if (link != null) {
                 link = stripQueryParams(link);
-                return "该题不在本站题库中。已联网查到原题链接（仅此一条，请原样输出以下 URL）：" + link;
+                return externalLinkResult(keyword, link, "该题不在本站题库中，已联网查到原题链接。");
             }
             link = LeetcodeSlugMapping.resolveSlug(keyword)
                     .map(LeetcodeSlugMapping::problemUrl)
                     .orElse(null);
             if (link != null) {
                 link = stripQueryParams(link);
-                return "该题不在本站题库中。力扣原题链接（仅此一条，请原样输出以下 URL）：" + link;
+                return externalLinkResult(keyword, link, "该题不在本站题库中，已匹配到力扣原题链接。");
             }
             String encoded = URLEncoder.encode(keyword, StandardCharsets.UTF_8);
             String leetcodeSearch = "https://leetcode.cn/problemset/all/?search=" + encoded;
             if (algorithmProblemSearchService.isEnabled()) {
-                return "该题不在本站题库中，联网搜索未找到原题页。可点击下方链接在力扣站内搜索（仅此一条，请原样输出该 URL 勿改）：" + leetcodeSearch;
+                return externalLinkResult(keyword, leetcodeSearch, "该题不在本站题库中，联网搜索未找到原题页，可在力扣站内继续搜索。");
             }
-            return "该题不在本站题库中。可点击下方链接在力扣搜索（仅此一条，请原样输出该 URL 勿改）。若需自动联网查任意题目的原题链接，请在配置中设置 app.algorithm-search.enabled=true 并配置 api-key（如 SearchCans）：" + leetcodeSearch;
+            return externalLinkResult(keyword, leetcodeSearch, "该题不在本站题库中，可在力扣搜索；如需自动联网查原题链接，请配置 app.algorithm-search。");
         }
-        return formatQuestionWithLinks(list.get(0));
+        return resultForQuestion(list.get(0), "本地题库已找到该题。");
     }
 
-    public String getById(long questionId) {
+    public AgentToolResult getById(long questionId) {
         return algorithmQuestionRepository.findById(questionId)
-                .map(this::formatQuestionWithLinks)
-                .orElse("未找到 ID 为 " + questionId + " 的题目。");
+                .map(q -> resultForQuestion(q, "本地题库已找到该题。"))
+                .orElseGet(() -> AgentToolResult.error("algorithm_question", "未找到 ID 为 " + questionId + " 的题目。")
+                        .putData("questionId", questionId));
+    }
+
+    public AgentToolResult resolveQuestionRequest(String userQuery) {
+        if (userQuery == null || userQuery.isBlank()) {
+            return AgentToolResult.error("algorithm_question", "请说明想练习的题目或直接说“来一道算法题”。");
+        }
+        String keyword = extractKeyword(userQuery);
+        boolean isRandom = (userQuery.matches(".*(给|来|推荐).*(算法题|一道题|题目).*") || userQuery.contains("来道题"))
+                && (keyword.isEmpty() || keyword.length() <= 2 || "题".equals(keyword) || "算法题".equals(keyword));
+        if (isRandom) {
+            return list("");
+        }
+        if (keyword.isEmpty()) {
+            keyword = userQuery.trim();
+        }
+        return findByTitle(keyword);
     }
 
     private static String stripQueryParams(String url) {
@@ -93,21 +115,48 @@ public class AlgorithmCapability {
         return url.split("\\?")[0];
     }
 
-    private String formatQuestionWithLinks(AlgorithmQuestion q) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("题目ID：").append(q.getId()).append("\n");
-        sb.append("标题：").append(q.getTitle()).append("\n");
-        sb.append("难度：").append(q.getDifficulty() != null ? q.getDifficulty() : "-").append("\n");
+    private AgentToolResult resultForQuestion(AlgorithmQuestion q, String message) {
+        AgentToolResult out = AgentToolResult.ok("algorithm_question", message)
+                .withTitle(q.getTitle())
+                .putData("id", q.getId())
+                .putData("title", q.getTitle())
+                .putData("difficulty", q.getDifficulty())
+                .putData("source", q.getSource())
+                .putData("leetcodeProblemId", q.getLeetcodeProblemId());
         if (q.getDescription() != null && !q.getDescription().isBlank()) {
-            String desc = q.getDescription().length() > 400 ? q.getDescription().substring(0, 400) + "..." : q.getDescription();
-            sb.append("描述：").append(desc).append("\n");
+            out.withText(q.getDescription().length() > 400 ? q.getDescription().substring(0, 400) + "..." : q.getDescription());
         }
-        if (appBaseUrl != null && !appBaseUrl.isBlank()) {
-            String ideUrl = appBaseUrl.replaceAll("/$", "") + "/ide?questionId=" + q.getId();
-            sb.append("本站在线IDE做题链接（仅此一条，请原样输出该 URL 勿改）：").append(ideUrl);
+        String ideUrl = localIdeUrl(q.getId());
+        if (ideUrl != null) {
+            out.addLink(q.getTitle() != null ? q.getTitle() : "在线练习", ideUrl, "local_ide");
         } else {
-            sb.append("本站在线IDE：请在配置中设置 app.base-url 后生成链接。");
+            out.putData("linkHint", "请在配置中设置 app.base-url 后生成本站在线 IDE 链接。");
         }
-        return sb.toString();
+        return out;
+    }
+
+    private AgentToolResult externalLinkResult(String title, String url, String message) {
+        return AgentToolResult.ok("algorithm_question", message)
+                .withTitle(title)
+                .addLink(title != null && !title.isBlank() ? title : "原题链接", url, "external_problem");
+    }
+
+    private String localIdeUrl(Long questionId) {
+        if (questionId == null || appBaseUrl == null || appBaseUrl.isBlank()) {
+            return null;
+        }
+        return appBaseUrl.replaceAll("/$", "") + "/ide?questionId=" + questionId;
+    }
+
+    private String extractKeyword(String userQuery) {
+        if (userQuery == null) return "";
+        return userQuery
+                .replaceAll("(?i)(给我|来一道|推荐一道|一道|的|算法题|查询|搜索|一下)", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+    }
+
+    private static String safe(String value) {
+        return value != null ? value : "-";
     }
 }

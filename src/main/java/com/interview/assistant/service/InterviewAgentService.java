@@ -43,7 +43,7 @@ public class InterviewAgentService {
             """;
 
     private static final String INTERVIEW_COACH_USER_PROMPT = """
-            目标: {{company}} / {{department}}
+            目标: {{company}} / {{department}} / {{position}}
 
             【参考面经-实习】
             {{context_internship}}
@@ -59,6 +59,9 @@ public class InterviewAgentService {
 
             【参考面经-算法】
             {{context_algorithm}}
+
+            【参考面经-原文】
+            {{overview}}
 
             【候选人简历】
             {{resume}}
@@ -93,10 +96,11 @@ public class InterviewAgentService {
         @SystemMessage(INTERVIEW_COACH_SYSTEM_PROMPT)
         @UserMessage(INTERVIEW_COACH_USER_PROMPT)
         String generateDeepQuestions(@V("company") String company, @V("department") String department,
+                                     @V("position") String position,
                                      @V("context_internship") String context_internship, @V("context_project") String context_project,
                                      @V("context_bagu") String context_bagu, @V("context_llm") String context_llm,
                                      @V("context_algorithm") String context_algorithm, @V("resume") String resume,
-                                     @V("resume_profile") String resume_profile, @V("question_skill") String question_skill);
+                                     @V("resume_profile") String resume_profile, @V("question_skill") String question_skill, @V("overview") String overview);
     }
 
     public interface ReplayCoach {
@@ -106,8 +110,13 @@ public class InterviewAgentService {
     }
 
     public String generateInterviewQuestions(String company, String department, String resume) {
+        return generateInterviewQuestions(company, department, "", resume);
+    }
+
+    public String generateInterviewQuestions(String company, String department, String position, String resume) {
         String c = company != null && !company.trim().isEmpty() ? company.trim() : null;
         String d = department != null && !department.trim().isEmpty() ? department.trim() : null;
+        String p = position != null && !position.trim().isEmpty() ? position.trim() : "后端";
         String resumeProfile = resumeGroundingCapability.buildCandidateProfile(resume);
         String resumeTerms = resumeGroundingCapability.buildSearchTerms(resume);
         String questionSkill = skillPackService.getPromptAddendum("resume-grounding-skill");
@@ -119,6 +128,7 @@ public class InterviewAgentService {
         String ctxBagu = structured.getOrDefault("八股_Java", emptyHint);
         String ctxLlm = structured.getOrDefault("八股_AI", emptyHint);
         String ctxAlgo = structured.getOrDefault("算法", emptyHint);
+        String overview = structured.getOrDefault("总述", "");
         String co = c != null ? c : "通用";
         String de = d != null ? d : "技术";
         String resumeText = resume != null && !resume.isBlank() ? resume : "（未提供简历）";
@@ -128,7 +138,7 @@ public class InterviewAgentService {
                 .chatMemory(MessageWindowChatMemory.withMaxMessages(10))
                 .build();
 
-        return coach.generateDeepQuestions(co, de, ctxInternship, ctxProject, ctxBagu, ctxLlm, ctxAlgo, resumeText, resumeProfile, questionSkill);
+        return coach.generateDeepQuestions(co, de, p, ctxInternship, ctxProject, ctxBagu, ctxLlm, ctxAlgo, resumeText, resumeProfile, questionSkill, overview);
     }
 
     private static final String EMPTY_HINT = "暂无相关面经数据。请结合互联网公司常见技术面试知识：八股（Java、Spring、Redis、MySQL、网络、OS、分布式等）、大模型八股（Transformer、RAG、微调、Prompt 等）、项目深挖、系统设计，以及候选人简历生成针对性的深挖问题。";
@@ -143,7 +153,7 @@ public class InterviewAgentService {
     /** 带步骤回调的深挖问题生成，用于 SSE 流式展示「链式思考」过程 */
     public String generateInterviewQuestionsWithSteps(String company, String department, String resume,
                                                       java.util.function.Consumer<String> stepCallback) {
-        return generateInterviewQuestionsStreaming(company, department, resume,
+        return generateInterviewQuestionsStreaming(company, department, "", resume,
                 new QuestionStreamCallbacks(
                         step -> {
                             if (stepCallback != null) {
@@ -155,8 +165,14 @@ public class InterviewAgentService {
     }
 
     public String generateInterviewQuestionsStreaming(String company, String department, String resume, QuestionStreamCallbacks callbacks) {
+        return generateInterviewQuestionsStreaming(company, department, "", resume, callbacks);
+    }
+
+    public String generateInterviewQuestionsStreaming(String company, String department, String position,
+                                                     String resume, QuestionStreamCallbacks callbacks) {
         String c = company != null && !company.trim().isEmpty() ? company.trim() : null;
         String d = department != null && !department.trim().isEmpty() ? department.trim() : null;
+        String p = position != null && !position.trim().isEmpty() ? position.trim() : "后端";
         emitStep(callbacks, "prepare", "in_progress", "初始化上下文", "正在整理目标公司、部门与简历信息。");
         String resumeProfile = resumeGroundingCapability.buildCandidateProfile(resume);
         String resumeTerms = resumeGroundingCapability.buildSearchTerms(resume);
@@ -172,6 +188,7 @@ public class InterviewAgentService {
         String ctxBagu = structured.getOrDefault("八股_Java", emptyHint);
         String ctxLlm = structured.getOrDefault("八股_AI", emptyHint);
         String ctxAlgo = structured.getOrDefault("算法", emptyHint);
+        String overview = structured.getOrDefault("总述", "");
         emitRetrievalSteps(callbacks, ctxInternship, ctxProject, ctxBagu, ctxLlm, ctxAlgo, emptyHint);
         emitStep(callbacks, "planning", "completed", "题型规划", "将按“实习 → 项目 → Java 八股 → AI/Agent/LLM/算法”顺序平衡题量，优先围绕简历中出现的技术栈深挖。");
 
@@ -181,7 +198,7 @@ public class InterviewAgentService {
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(dev.langchain4j.data.message.SystemMessage.from(INTERVIEW_COACH_SYSTEM_PROMPT));
         messages.add(dev.langchain4j.data.message.UserMessage.from(buildDeepQuestionUserPrompt(
-                co, de, ctxInternship, ctxProject, ctxBagu, ctxLlm, ctxAlgo, resumeText, resumeProfile, questionSkill
+                co, de, p, ctxInternship, ctxProject, ctxBagu, ctxLlm, ctxAlgo, resumeText, resumeProfile, questionSkill, overview
         )));
 
         emitStep(callbacks, "generation", "in_progress", "流式生成题单", "题单正在生成中，下面会逐段展示最新内容。");
@@ -274,18 +291,20 @@ public class InterviewAgentService {
         return compactProfile + (compactTerms.isEmpty() ? "" : "；检索关键词：" + compactTerms);
     }
 
-    private String buildDeepQuestionUserPrompt(String company, String department,
+    private String buildDeepQuestionUserPrompt(String company, String department, String position,
                                                String ctxInternship, String ctxProject, String ctxBagu,
                                                String ctxLlm, String ctxAlgo, String resume,
-                                               String resumeProfile, String questionSkill) {
+                                               String resumeProfile, String questionSkill, String overview) {
         return INTERVIEW_COACH_USER_PROMPT
                 .replace("{{company}}", company)
                 .replace("{{department}}", department)
+                .replace("{{position}}", position)
                 .replace("{{context_internship}}", ctxInternship)
                 .replace("{{context_project}}", ctxProject)
                 .replace("{{context_bagu}}", ctxBagu)
                 .replace("{{context_llm}}", ctxLlm)
                 .replace("{{context_algorithm}}", ctxAlgo)
+                .replace("{{overview}}", overview)
                 .replace("{{resume}}", resume)
                 .replace("{{resume_profile}}", resumeProfile)
                 .replace("{{question_skill}}", questionSkill);

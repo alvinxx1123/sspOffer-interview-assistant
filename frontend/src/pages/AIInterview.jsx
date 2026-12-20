@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { generateTurnId, getLastQnA } from '../utils/interviewTurn'
 import './AIInterview.css'
 
 function generateSessionId() {
@@ -47,6 +49,82 @@ function renderList(items) {
         <li key={`${index}-${item}`}>{formatPlainText(item)}</li>
       ))}
     </ol>
+  )
+}
+
+function PlanBlock({ plan }) {
+  if (!plan) return null
+  const items = Array.isArray(plan.items) ? plan.items : []
+  return (
+    <div className="coach-block">
+      <div className="coach-title">结构化面试计划</div>
+      {plan.summary && <div className="coach-text">{formatPlainText(plan.summary)}</div>}
+      {plan.candidateProfile && <pre className="coach-pre">{formatPlainText(plan.candidateProfile)}</pre>}
+      {items.length > 0 && (
+        <div className="plan-list">
+          {items.map((item) => (
+            <div key={item.order} className="plan-item">
+              <div className="plan-item-title">
+                第 {item.order} 题 · {item.category || '通用'}
+              </div>
+              <div className="plan-item-question">{formatPlainText(item.question)}</div>
+              {item.objective && <div className="plan-item-meta">考察目标：{formatPlainText(item.objective)}</div>}
+              {Array.isArray(item.expectedSignals) && item.expectedSignals.length > 0 && (
+                <div className="plan-item-meta">关键点：{item.expectedSignals.map(formatPlainText).join('；')}</div>
+              )}
+              {Array.isArray(item.followupDirections) && item.followupDirections.length > 0 && (
+                <div className="plan-item-meta">追问方向：{item.followupDirections.map(formatPlainText).join('；')}</div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function StateBlock({ state }) {
+  if (!state) return null
+  const questionStates = Array.isArray(state.questionStates) ? state.questionStates : []
+  return (
+    <div className="coach-block">
+      <div className="coach-title">面试状态轨迹</div>
+      <div className="coach-text">
+        当前模式：{state.mode || '-'} ｜ 当前题号：{state.currentQuestionOrder ?? '-'} ｜ 当前追问轮次：{state.currentFollowupRound ?? 0}
+      </div>
+      <div className="coach-text">
+        最近一次用户意图：{state.lastUserIntent || '-'}
+      </div>
+      {Array.isArray(state.globalObservations) && state.globalObservations.length > 0 && (
+        <>
+          <div className="coach-subtitle">全局观察</div>
+          {renderList(state.globalObservations)}
+        </>
+      )}
+      {questionStates.length > 0 && (
+        <div className="state-list">
+          {questionStates.map((item) => (
+            <div key={item.order} className="state-item">
+              <div className="state-item-title">
+                第 {item.order} 题 ｜ 已开始 {item.started ? '是' : '否'} ｜ 已完成 {item.completed ? '是' : '否'}
+              </div>
+              <div className="state-item-meta">
+                追问轮次：{item.followupRounds ?? 0} ｜ 回答质量：{item.answerQuality || '-'} ｜ 最近评分信号：{item.lastOverallSignal || '-'}
+              </div>
+              {Array.isArray(item.lastMissingPoints) && item.lastMissingPoints.length > 0 && (
+                <div className="state-item-meta">缺失点：{item.lastMissingPoints.map(formatPlainText).join('；')}</div>
+              )}
+              {Array.isArray(item.lastRecommendedFollowupFocus) && item.lastRecommendedFollowupFocus.length > 0 && (
+                <div className="state-item-meta">建议追问：{item.lastRecommendedFollowupFocus.map(formatPlainText).join('；')}</div>
+              )}
+              {Array.isArray(item.observations) && item.observations.length > 0 && (
+                <div className="state-item-meta">观察：{item.observations.map(formatPlainText).join('；')}</div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -137,65 +215,119 @@ function ScoreBlock({ data, title = '评分', showComparison = false }) {
   )
 }
 
-/** 助手回复 → 简化为「Markdown + 纯 URL」渲染，前端不再尝试修 HTML，只负责把 [标题](URL) / 裸 URL 变成 <a>。 */
-function formatAssistantContent(content) {
-  if (!content) return ''
+function cleanHttpUrl(url) {
+  const cleaned = String(url || '')
+    .split('"')[0]
+    .split("'")[0]
+    .split('<')[0]
+    .trim()
+  try {
+    const parsed = new URL(cleaned)
+    return ['http:', 'https:'].includes(parsed.protocol) ? parsed.href : ''
+  } catch {
+    return ''
+  }
+}
+
+function renderInlineContent(line, keyPrefix) {
+  const text = String(line || '')
+  const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"')\]\u4e00-\u9fa5,，。、]+)|\*\*(.+?)\*\*/g
+  const nodes = []
+  let lastIndex = 0
+  let match
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index))
+    }
+    if (match[1] && match[2]) {
+      const href = cleanHttpUrl(match[2])
+      nodes.push(href ? (
+        <a key={`${keyPrefix}-link-${match.index}`} href={href} target="_blank" rel="noopener noreferrer">
+          {match[1]}
+        </a>
+      ) : match[0])
+    } else if (match[3]) {
+      const href = cleanHttpUrl(match[3])
+      nodes.push(href ? (
+        <a key={`${keyPrefix}-url-${match.index}`} href={href} target="_blank" rel="noopener noreferrer">
+          {match[3]}
+        </a>
+      ) : match[0])
+    } else if (match[4]) {
+      nodes.push(<strong key={`${keyPrefix}-bold-${match.index}`}>{match[4]}</strong>)
+    }
+    lastIndex = pattern.lastIndex
+  }
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex))
+  }
+  return nodes
+}
+
+/** 助手回复 → 安全渲染「Markdown + 纯 URL」，不生成 HTML 字符串。 */
+function renderAssistantContent(content) {
+  if (!content) return null
   let s = String(content)
-  // 统一引号（含全角/Unicode）
   s = s.replace(/\u201C|\u201D|\u201E|\u201F|\u2033|\u2036|\uFF02/g, '"')
        .replace(/&quot;|&#34;|&amp;quot;/g, '"')
+  return s.split('\n').map((line, index) => (
+    <span key={`line-${index}`}>
+      {index > 0 && <br />}
+      {renderInlineContent(line, `line-${index}`)}
+    </span>
+  ))
+}
 
-  // 若原始内容本身已经包含 <a 或 href=，视为“旧 HTML”，仅做转义+加粗+换行，避免再次包裹导致 href 里出现 <a%20href=
-  if (s.includes('<a ') || s.includes('href=')) {
-    return s
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\n/g, '<br/>')
+function StructuredAssistantContent({ result, fallback, traceId }) {
+  if (!result) {
+    return <div className="chat-content markdown-like">{renderAssistantContent(fallback)}</div>
   }
-
-  // 从这里开始，是“干净文本 + Markdown 链接”的普通路径
-  // 先对 <、> 做转义，避免模型输出的 HTML 被直接执行
-  s = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
-  // 生成 <a> 时 href 必须为纯净 URL，防止 `<a href=` 等被当成地址栏的一部分
-  const cleanHref = (u) =>
-    (u || '')
-      .split('"')[0]
-      .split(' ')[0]
-      .split('<')[0]
-      .trim()
-
-  // 1) 先把 Markdown 链接 [标题](URL) 变成 <a>
-  s = s.replace(
-    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-    (_, text, url) =>
-      `<a href="${cleanHref(url)}" target="_blank" rel="noopener noreferrer">${(text || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</a>`
+  const links = Array.isArray(result.links) ? result.links.filter((l) => l?.url) : []
+  const items = Array.isArray(result.items) ? result.items : []
+  const text = (fallback || [result.message, result.text].filter(Boolean).join('\n\n')).trim()
+  return (
+    <div className="chat-content markdown-like structured-tool-output">
+      {text && <div style={{ whiteSpace: 'pre-wrap' }}>{text}</div>}
+      {items.length > 0 && (
+        <ol className="tool-item-list">
+          {items.map((item, index) => (
+            <li key={index}>
+              <span>{item.title || item.name || `结果 ${index + 1}`}</span>
+              {item.difficulty && <span> · {item.difficulty}</span>}
+              {item.count != null && <span> · {item.count}</span>}
+              {item.summary && <div className="tool-item-summary">{item.summary}</div>}
+            </li>
+          ))}
+        </ol>
+      )}
+      {links.length > 0 && (
+        <div className="tool-link-list">
+          {links.map((link, index) => (
+            <a key={`${link.url}-${index}`} href={link.url} target="_blank" rel="noopener noreferrer">
+              {link.label || link.url}
+            </a>
+          ))}
+        </div>
+      )}
+      {traceId && <div className="tool-trace-id">trace: {traceId}</div>}
+    </div>
   )
-
-  // 2) 再把「未在 href 中的」裸 URL 变成 <a>，避免对 <a href="url"> 里的 url 再包一层
-  s = s.replace(
-    /(?<!href=")(https?:\/\/[^\s<>"')\]\u4e00-\u9fa5,，。、]+)/g,
-    (_, url) =>
-      `<a href="${cleanHref(url)}" target="_blank" rel="noopener noreferrer">${cleanHref(url)}</a>`
-  )
-
-  // 3) 加粗 **文本**
-  s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-
-  // 4) 换行变 <br/>
-  s = s.replace(/\n/g, '<br/>')
-
-  return s
 }
 
 export default function AIInterview() {
+  const [searchParams] = useSearchParams()
+  const experienceIdParam = searchParams.get('experienceId')
+  const applicationIdParam = searchParams.get('applicationId')
   const [companies, setCompanies] = useState([])
   const [departments, setDepartments] = useState([])
   const [company, setCompany] = useState('')
   const [department, setDepartment] = useState('')
+  const [position, setPosition] = useState('')
   const [resumeContent, setResumeContent] = useState('')
+  const [savedResumes, setSavedResumes] = useState([])
+  const [selectedResumeId, setSelectedResumeId] = useState('')
+  const [saveResumeUpload, setSaveResumeUpload] = useState(true)
+  const [directMode, setDirectMode] = useState(false)
   const [questions, setQuestions] = useState('')
   const [sessionId, setSessionId] = useState('')
   const [sessionEnded, setSessionEnded] = useState(false)
@@ -205,6 +337,8 @@ export default function AIInterview() {
   const [loadingSession, setLoadingSession] = useState(false)
   const [chatInput, setChatInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
+  const [chatError, setChatError] = useState('')
+  const [pendingTurn, setPendingTurn] = useState(null)
   const [endingSession, setEndingSession] = useState(false)
   const [sessionReport, setSessionReport] = useState(null)
   const [sessionReportLoading, setSessionReportLoading] = useState(false)
@@ -227,7 +361,56 @@ export default function AIInterview() {
 
   useEffect(() => {
     api.getCompanies().then(setCompanies).catch(console.error)
+    api.getResumes()
+      .then(list => setSavedResumes(Array.isArray(list) ? list : []))
+      .catch(console.error)
   }, [])
+
+  useEffect(() => {
+    if (!experienceIdParam) return undefined
+    let active = true
+    api.getExperiencePractice(experienceIdParam)
+      .then(payload => {
+        if (!active || !payload) return
+        setCompany(payload.company || '')
+        setDepartment(payload.department || '')
+        setPosition(payload.position || '')
+        setQuestions(payload.questionText || '')
+        setSessionId(generateSessionId())
+        setSessionEnded(false)
+        setChatMessages([])
+        setSessionReport(null)
+        setSessionReportLoading(false)
+        setThinkingSteps([])
+        setDirectMode(true)
+      })
+      .catch(err => setResumeMsg('加载面经练习失败: ' + (err?.message || '')))
+    return () => { active = false }
+  }, [experienceIdParam])
+
+  useEffect(() => {
+    if (!applicationIdParam) return
+    let active = true
+    Promise.all([api.getApplications(), api.getResumes()])
+      .then(([list, resumes]) => {
+        if (!active) return
+        const app = (Array.isArray(list) ? list : []).find(item => String(item.id) === String(applicationIdParam))
+        if (!app) return
+        setCompany(app.company || '')
+        setDepartment(app.department || '')
+        setPosition(app.position || '')
+        setResumeMsg(`已从投递记录带入目标信息${app.status ? `，当前阶段：${app.status}` : ''}`)
+        if (app.resumeId != null) {
+          const resume = (Array.isArray(resumes) ? resumes : []).find(item => String(item.id) === String(app.resumeId))
+          if (resume) {
+            setSelectedResumeId(String(resume.id))
+            setResumeContent(resume.content || '')
+          }
+        }
+      })
+      .catch(console.error)
+    return () => { active = false }
+  }, [applicationIdParam])
 
   useEffect(() => {
     if (!company.trim()) {
@@ -240,6 +423,7 @@ export default function AIInterview() {
 
   const generate = async () => {
     setLoading(true)
+    setDirectMode(false)
     setQuestions('')
     setThinkingSteps([])
     setSessionId('')
@@ -254,6 +438,7 @@ export default function AIInterview() {
         company || '',
         department || '',
         resumeContent || '',
+        position || '',
         {
           onStep: (step) => {
             const normalized = normalizeThinkingStep(step)
@@ -284,33 +469,41 @@ export default function AIInterview() {
     }
   }
 
-  const sendChat = async () => {
-    const msg = chatInput.trim()
+  const sendChat = async (retryMessage = null) => {
+    const retrying = typeof retryMessage === 'string'
+    const msg = retrying ? retryMessage.trim() : chatInput.trim()
+    const turnId = retrying ? (pendingTurn?.turnId || generateTurnId()) : generateTurnId()
     if (!msg || chatLoading || !sessionId) return
-    setChatInput('')
-    setChatMessages((prev) => [...prev, { role: 'user', content: msg }])
+    if (!retrying) {
+      setChatInput('')
+      setChatMessages((prev) => [...prev, { role: 'user', content: msg }])
+      setPendingTurn(null)
+    }
+    setChatError('')
     setChatLoading(true)
     try {
-      const res = await api.chatSession(sessionId, msg, questions, resumeContent, company, department)
+      const res = await api.chatSession(sessionId, msg, questions, resumeContent, company, department, turnId)
       const reply = res?.reply ?? (typeof res === 'string' ? res : '')
       setChatMessages((prev) => [...prev, { role: 'assistant', content: reply }])
+      setPendingTurn(null)
+      if (res?.ended) {
+        setSessionEnded(true)
+        pollSessionReport(sessionId)
+      }
     } catch (e) {
       console.error(e)
-      setChatMessages((prev) => [...prev, { role: 'assistant', content: '回复失败: ' + (e.message || '') }])
+      setChatError(e?.message || '回复失败，请重试')
+      setPendingTurn({ message: msg, turnId })
     } finally {
       setChatLoading(false)
     }
   }
 
-  const getLastQnA = () => {
-    const lastUser = [...chatMessages].reverse().find((m) => m.role === 'user')
-    const lastAssistant = [...chatMessages].reverse().find((m) => m.role === 'assistant')
-    return { question: lastAssistant?.content || '', answer: lastUser?.content || '' }
-  }
+  const currentQnA = getLastQnA(chatMessages)
 
   const coachDoEvaluate = async () => {
     if (coachLoading) return
-    const { question, answer } = getLastQnA()
+    const { question, answer } = currentQnA
     if (!question.trim() || !answer.trim()) return
     setCoachLoading(true)
     setCoachEval(null)
@@ -327,7 +520,7 @@ export default function AIInterview() {
 
   const coachDoFollowups = async () => {
     if (coachLoading) return
-    const { question, answer } = getLastQnA()
+    const { question, answer } = currentQnA
     if (!question.trim() || !answer.trim()) return
     setCoachLoading(true)
     setCoachFollowups('')
@@ -344,7 +537,7 @@ export default function AIInterview() {
 
   const coachDoAnswer = async () => {
     if (coachLoading) return
-    const { question } = getLastQnA()
+    const { question } = currentQnA
     if (!question.trim()) return
     setCoachLoading(true)
     setCoachAnswer('')
@@ -377,10 +570,13 @@ export default function AIInterview() {
   const pollSessionReport = async (sid) => {
     setSessionReportLoading(true)
     setSessionReport(null)
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 30; i++) {
       try {
         const detail = await api.getChatSession(sid)
-        if (detail?.overallScore != null || detail?.reportSummary || detail?.reportJson) {
+        const terminal = ['COMPLETED', 'FAILED', 'INSUFFICIENT'].includes(detail?.reportStatus)
+        const legacyDone = !detail?.reportStatus
+          && (detail?.overallScore != null || detail?.reportSummary || detail?.reportJson)
+        if (terminal || legacyDone) {
           setSessionReport({
             ...detail,
             parsedReport: parseJsonLike(detail?.reportJson),
@@ -394,6 +590,7 @@ export default function AIInterview() {
       }
       await new Promise((resolve) => setTimeout(resolve, 2000))
     }
+    setSessionReport({ reportStatus: 'GENERATING' })
     setSessionReportLoading(false)
   }
 
@@ -424,7 +621,7 @@ export default function AIInterview() {
     try {
       const res = await api.chatWithTools(msg)
       const reply = res?.reply ?? (typeof res === 'string' ? res : '')
-      setToolsMessages((prev) => [...prev, { role: 'assistant', content: reply }])
+      setToolsMessages((prev) => [...prev, { role: 'assistant', content: reply, structured: res?.structured || null, traceId: res?.traceId || '' }])
     } catch (e) {
       console.error(e)
       setToolsMessages((prev) => [...prev, { role: 'assistant', content: '回复失败: ' + (e.message || '') }])
@@ -516,9 +713,44 @@ export default function AIInterview() {
               ))}
             </datalist>
           </div>
+          <div className="form-group">
+            <label>岗位（可选）</label>
+            <input
+              value={position}
+              onChange={(e) => setPosition(e.target.value)}
+              placeholder="如：后端开发"
+            />
+          </div>
         </div>
         <div className="resume-section">
-          <label className="resume-section-label">简历（上传 PDF/图片 或 直接输入下方）</label>
+          <label className="resume-section-label">简历（复用已保存简历、上传或直接输入）</label>
+          {savedResumes.length > 0 && (
+            <div className="form-group">
+              <label>选择已保存的简历</label>
+              <select
+                value={selectedResumeId}
+                onChange={(e) => {
+                  const id = e.target.value
+                  setSelectedResumeId(id)
+                  const resume = savedResumes.find(item => String(item.id) === id)
+                  if (resume) setResumeContent(resume.content || '')
+                }}
+              >
+                <option value="">不使用已保存简历</option>
+                {savedResumes.map(resume => (
+                  <option key={resume.id} value={resume.id}>{resume.fileName || resume.name || `简历 ${resume.id}`}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          <label className="resume-save-option">
+            <input
+              type="checkbox"
+              checked={saveResumeUpload}
+              onChange={(e) => setSaveResumeUpload(e.target.checked)}
+            />
+            解析后保存到简历库，下次可直接复用
+          </label>
           <label className="resume-upload-zone">
             <input
               type="file"
@@ -529,9 +761,18 @@ export default function AIInterview() {
                 setParsingResume(true)
                 setResumeMsg('')
                 try {
-                  const { content } = await api.parseResume(file)
-                  setResumeContent(content || '')
-                  setResumeMsg('解析完成')
+                  if (saveResumeUpload) {
+                    const saved = await api.uploadResume(file)
+                    setResumeContent(saved.content || '')
+                    setSelectedResumeId(saved.id != null ? String(saved.id) : '')
+                    setSavedResumes(prev => [saved, ...prev.filter(item => item.id !== saved.id)])
+                    setResumeMsg('解析完成并保存到简历库')
+                  } else {
+                    const { content } = await api.parseResume(file)
+                    setResumeContent(content || '')
+                    setSelectedResumeId('')
+                    setResumeMsg('解析完成（仅本次使用）')
+                  }
                 } catch (err) {
                   setResumeMsg('解析失败: ' + (err.message || ''))
                 } finally {
@@ -557,6 +798,9 @@ export default function AIInterview() {
             placeholder="粘贴你的简历内容，AI 将根据简历和该公司面经生成针对性的深挖问题..."
           />
         </div>
+        {directMode && questions && (
+          <p className="resume-msg" role="status">已加载所选面经的题目，可直接开始作答；也可以继续生成新的题单。</p>
+        )}
         <button className="btn-primary" onClick={generate} disabled={loading}>
           {loading ? '生成中...' : '生成深挖问题'}
         </button>
@@ -629,8 +873,21 @@ export default function AIInterview() {
                   )}
                   {sessionReport && (
                     <>
-                      <ScoreBlock data={sessionReport.parsedReport} title="本场完整面试评价" />
-                      <ComparisonBlock comparison={sessionReport.parsedReport?.comparison} />
+                      {sessionReport.reportStatus === 'FAILED' && (
+                        <div className="coach-text">报告生成失败：{sessionReport.reportError || '请稍后重试'}</div>
+                      )}
+                      {sessionReport.reportStatus === 'INSUFFICIENT' && (
+                        <div className="coach-text">尚无有效作答，未生成评分。</div>
+                      )}
+                      {sessionReport.reportStatus === 'GENERATING' && !sessionReport.parsedReport && (
+                        <div className="coach-text">报告仍在生成，可稍后在历史会话中查看。</div>
+                      )}
+                      {sessionReport.parsedReport && (
+                        <>
+                          <ScoreBlock data={sessionReport.parsedReport} title="本场完整面试评价" />
+                          <ComparisonBlock comparison={sessionReport.parsedReport?.comparison} />
+                        </>
+                      )}
                     </>
                   )}
                 </div>
@@ -657,13 +914,28 @@ export default function AIInterview() {
                 {chatMessages.map((m, i) => (
                   <div key={i} className={`chat-msg ${m.role}`}>
                     <span className="chat-role">{m.role === 'user' ? '你' : '面试官'}</span>
-                    <div className="chat-content markdown-like" dangerouslySetInnerHTML={{ __html: (m.content || '').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br/>') }} />
+                    <div className="chat-content markdown-like">{renderAssistantContent(m.content)}</div>
                   </div>
                 ))}
                 {chatLoading && (
                   <div className="chat-msg assistant">
                     <span className="chat-role">面试官</span>
                     <span className="chat-loading">思考中...</span>
+                  </div>
+                )}
+                {chatError && (
+                  <div className="chat-error" role="alert">
+                    <span>回复失败：{chatError}</span>
+                    {pendingTurn && (
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm"
+                        onClick={() => sendChat(pendingTurn.message)}
+                        disabled={chatLoading}
+                      >
+                        重试
+                      </button>
+                    )}
                   </div>
                 )}
                 <div ref={chatEndRef} />
@@ -686,7 +958,7 @@ export default function AIInterview() {
                 />
                 <button
                   className="btn-primary chat-send"
-                  onClick={sendChat}
+                  onClick={() => sendChat()}
                   disabled={chatLoading || !chatInput.trim()}
                 >
                   继续面试
@@ -705,7 +977,7 @@ export default function AIInterview() {
           {toolsMessages.map((m, i) => (
             <div key={i} className={`chat-msg ${m.role}`}>
               <span className="chat-role">{m.role === 'user' ? '你' : '助手'}</span>
-              <div className="chat-content markdown-like" style={{ whiteSpace: 'pre-wrap' }} dangerouslySetInnerHTML={{ __html: formatAssistantContent(m.content) }} />
+              <StructuredAssistantContent result={m.structured} fallback={m.content} traceId={m.traceId} />
             </div>
           ))}
           {toolsLoading && (
@@ -749,6 +1021,13 @@ export default function AIInterview() {
                 } catch (_) {}
               }
               const companyDept = [s.company || '通用', s.department || '技术'].filter(Boolean).join(' / ')
+              const reportLabel = ['PENDING', 'GENERATING'].includes(s.reportStatus)
+                ? '报告生成中'
+                : s.reportStatus === 'FAILED'
+                  ? '报告失败'
+                  : s.reportStatus === 'INSUFFICIENT'
+                    ? '尚无有效作答'
+                    : ''
               const title = preview || companyDept || `会话 ${idx + 1}`
               const handleView = (e) => { e?.stopPropagation(); viewSession(s) }
               const handleDelete = (e) => { e?.preventDefault(); e?.stopPropagation(); deleteSession(e, s) }
@@ -763,7 +1042,7 @@ export default function AIInterview() {
                       onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); handleView(ev); } }}
                     >
                       <span className="history-title">{dateStr ? `📅 ${dateStr}` : `#${idx + 1}`}</span>
-                      <span className="history-meta">{companyDept}</span>
+                      <span className="history-meta">{companyDept}{reportLabel ? ` · ${reportLabel}` : ''}</span>
                       <span className="history-preview" title={q || title}>{preview ? `${preview}${q.length > 40 ? '...' : ''}` : title}</span>
                       <span className="history-arrow">查看 →</span>
                     </div>
@@ -807,6 +1086,8 @@ export default function AIInterview() {
                 )}
                 {viewingSession && !viewingSession._error && (
                   <div className="session-detail-messages">
+                    <PlanBlock plan={parseJsonLike(viewingSession.planJson)} />
+                    <StateBlock state={parseJsonLike(viewingSession.stateJson)} />
                     {(viewingSession.overallScore != null || viewingSession.reportSummary || viewingSession.reportJson) && (
                       <>
                         <ScoreBlock data={parseJsonLike(viewingSession.reportJson)} title="本场完整面试评价" />
@@ -818,7 +1099,7 @@ export default function AIInterview() {
                       (viewingSession.messages || []).map((m, i) => (
                         <div key={i} className={`chat-msg ${m.role}`}>
                           <span className="chat-role">{m.role === 'user' ? '你' : '面试官'}</span>
-                          <div className="chat-content markdown-like" dangerouslySetInnerHTML={{ __html: (m.content || '').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br/>') }} />
+                          <div className="chat-content markdown-like">{renderAssistantContent(m.content)}</div>
                         </div>
                       ))
                     ) : (

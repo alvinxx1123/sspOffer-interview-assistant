@@ -36,6 +36,9 @@ public class ApplicationController {
         r.setCompany(company);
         r.setAppliedAt(getDate(body, "appliedAt"));
         r.setStatus(status);
+        r.setDepartment(getString(body, "department"));
+        r.setPosition(getString(body, "position"));
+        r.setResumeId(getLong(body, "resumeId"));
         r.setNotes(getString(body, "notes"));
         r.setUpdatedAt(java.time.LocalDateTime.now());
         r = repository.save(r);
@@ -49,6 +52,9 @@ public class ApplicationController {
                     if (body.containsKey("company")) r.setCompany(getString(body, "company"));
                     if (body.containsKey("appliedAt")) r.setAppliedAt(getDate(body, "appliedAt"));
                     if (body.containsKey("status")) r.setStatus(getString(body, "status"));
+                    if (body.containsKey("department")) r.setDepartment(getString(body, "department"));
+                    if (body.containsKey("position")) r.setPosition(getString(body, "position"));
+                    if (body.containsKey("resumeId")) r.setResumeId(getLong(body, "resumeId"));
                     if (body.containsKey("notes")) r.setNotes(getString(body, "notes"));
                     r.setUpdatedAt(java.time.LocalDateTime.now());
                     return ResponseEntity.ok(repository.save(r));
@@ -65,6 +71,17 @@ public class ApplicationController {
     private static String getString(Map<String, Object> body, String key) {
         Object v = body.get(key);
         return v != null ? v.toString().trim() : "";
+    }
+
+    private static Long getLong(Map<String, Object> body, String key) {
+        Object value = body.get(key);
+        if (value == null) return null;
+        try {
+            String text = value.toString().trim();
+            return text.isEmpty() ? null : Long.parseLong(text);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private static LocalDate getDate(Map<String, Object> body, String key) {

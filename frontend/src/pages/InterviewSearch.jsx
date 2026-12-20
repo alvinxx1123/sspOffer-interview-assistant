@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import './InterviewSearch.css'
 
 export default function InterviewSearch() {
+  const navigate = useNavigate()
   const [companies, setCompanies] = useState([])
   const [departments, setDepartments] = useState([])
   const [company, setCompany] = useState('')
@@ -11,7 +13,10 @@ export default function InterviewSearch() {
   const [loading, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [parsingImage, setParsingImage] = useState(false)
+  const [parsingText, setParsingText] = useState(false)
+  const [rawText, setRawText] = useState('')
   const [uploadMsg, setUploadMsg] = useState('')
+  const [practiceExp, setPracticeExp] = useState(null)
 
   const [form, setForm] = useState({
     source: '牛客',
@@ -35,12 +40,12 @@ export default function InterviewSearch() {
   const [editProjectQA, setEditProjectQA] = useState([])
   const [editAlgorithmQA, setEditAlgorithmQA] = useState([])
 
-  const parseToList = (s) => {
+  const parseToList = (s, preserveEmpty = false) => {
     if (!s) return []
     try {
       const v = typeof s === 'string' ? JSON.parse(s) : s
-      return Array.isArray(v) ? v.filter(Boolean).map(String) : (String(s).trim() ? [String(s)] : [])
-    } catch { return String(s).trim() ? [String(s)] : [] }
+      return Array.isArray(v) ? (preserveEmpty ? v : v.filter(Boolean)).map(item => String(item ?? '')) : String(s).split(/\r?\n/).map(x => x.trim()).filter(Boolean)
+    } catch { return String(s).split(/\r?\n/).map(x => x.trim()).filter(Boolean) }
   }
 
   const truncate = (str, len = 80) => {
@@ -76,6 +81,29 @@ export default function InterviewSearch() {
     })
   }
 
+  const applyParsedExperience = (parsed, message) => {
+    const internships = parseToList(parsed.internshipExperiences)
+    const projects = parseToList(parsed.projectExperiences)
+    const algorithmQuestions = parseToList(parsed.algorithmQuestions)
+    const link = parsed.algorithmLink || ''
+    setForm(prev => ({
+      ...prev,
+      company: parsed.company || prev.company,
+      department: parsed.department || prev.department,
+      position: parsed.position || prev.position,
+      type: parsed.type || prev.type,
+      content: parsed.content || prev.content,
+      internshipExperiences: internships.length ? internships : prev.internshipExperiences,
+      projectExperiences: projects.length ? projects : prev.projectExperiences,
+      baguQuestions: parsed.baguQuestions || prev.baguQuestions,
+      llmQuestions: parsed.llmQuestions || prev.llmQuestions,
+      algorithmItems: algorithmQuestions.length
+        ? algorithmQuestions.map((q, i) => ({ q: String(q), link: i === 0 ? link : '' }))
+        : prev.algorithmItems,
+    }))
+    setUploadMsg(message)
+  }
+
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -83,31 +111,31 @@ export default function InterviewSearch() {
     setUploadMsg('')
     try {
       const parsed = await api.parseImage(file)
-      const internships = Array.isArray(parsed.internshipExperiences) ? parsed.internshipExperiences : (parsed.internshipExperiences ? [parsed.internshipExperiences] : [])
-      const projects = Array.isArray(parsed.projectExperiences) ? parsed.projectExperiences : (parsed.projectExperiences ? [parsed.projectExperiences] : [])
-      setForm({
-        source: form.source === '其他' ? (form.sourceCustom?.trim() || '其他') : form.source,
-        company: parsed.company || '',
-        department: parsed.department || '',
-        position: parsed.position || '后端',
-        type: parsed.type || '校招',
-        content: parsed.content || '',
-        internshipExperiences: internships.length ? internships : [''],
-        projectExperiences: projects.length ? projects : [''],
-        baguQuestions: parsed.baguQuestions || '',
-        llmQuestions: parsed.llmQuestions || '',
-        algorithmItems: (() => {
-          const qs = Array.isArray(parsed.algorithmQuestions) ? parsed.algorithmQuestions : (parsed.algorithmQuestions ? [parsed.algorithmQuestions] : [])
-          const link = parsed.algorithmLink || ''
-          return qs.length ? qs.map((q, i) => ({ q: String(q), link: i === 0 ? link : '' })) : [{ q: '', link: '' }]
-        })()
-      })
-      setUploadMsg('图片解析完成，请核对并补充后提交')
+      applyParsedExperience(parsed, '图片解析完成，请核对并补充后提交')
     } catch (err) {
       setUploadMsg('图片解析失败: ' + (err.message || '请检查后端与智谱 API'))
     } finally {
       setParsingImage(false)
       e.target.value = ''
+    }
+  }
+
+  const handleTextParse = async () => {
+    if (!rawText.trim()) {
+      setUploadMsg('请先粘贴面经文本')
+      return
+    }
+    setParsingText(true)
+    setUploadMsg('')
+    try {
+      const parsed = await api.parseExperienceText(rawText)
+      applyParsedExperience(parsed, parsed?.parseMode === 'heuristic'
+        ? '已按规则填入原文，请核对公司和题目后提交'
+        : '文本识别完成，请核对并补充后提交')
+    } catch (err) {
+      setUploadMsg('文本解析失败: ' + (err.message || '请直接粘贴到下方字段'))
+    } finally {
+      setParsingText(false)
     }
   }
 
@@ -119,11 +147,12 @@ export default function InterviewSearch() {
       internships.length ? '实习经历: ' + internships.join('; ') : '',
       projects.length ? '项目经历: ' + projects.join('; ') : '',
       form.baguQuestions ? '八股: ' + form.baguQuestions : '',
+      form.llmQuestions ? '大模型八股: ' + form.llmQuestions : '',
       algoItems.length ? '算法: ' + algoItems.map(x => x.q).join('; ') : ''
     ].filter(Boolean).join('\n')
 
-    if (!content && !form.company) {
-      setUploadMsg('请至少填写面经概要或公司')
+    if (!content) {
+      setUploadMsg('请填写面经正文或至少一道题')
       return
     }
     setUploading(true)
@@ -147,7 +176,9 @@ export default function InterviewSearch() {
         algorithmLinks: algoItems.length ? JSON.stringify(algoItems.map(x => x.link?.trim() || '')) : null,
         algorithmLink: algoItems[0]?.link?.trim() || null
       }
-      await api.addExperiences([exp])
+      const saved = await api.addExperiences([exp])
+      const savedExp = Array.isArray(saved) ? saved[0] : saved
+      setPracticeExp(savedExp)
       setUploadMsg('添加成功，已加入面经库')
       setForm({ ...form, content: '', internshipExperiences: [''], projectExperiences: [''], baguQuestions: '', llmQuestions: '', algorithmItems: [{ q: '', link: '' }], sourceCustom: '' })
       api.getCompanies().then(setCompanies).catch(() => {})
@@ -160,26 +191,26 @@ export default function InterviewSearch() {
 
   const startEdit = () => {
     const qList = parseToList(selectedExp.baguQuestions)
-    const aList = parseToList(selectedExp.baguAnswers)
+    const aList = parseToList(selectedExp.baguAnswers, true)
     const baguQA = qList.map((q, i) => ({ q, a: aList[i] || '' }))
     if (baguQA.length === 0 && selectedExp.baguQuestions) {
       baguQA.push({ q: String(selectedExp.baguQuestions), a: '' })
     }
     setEditBaguQA(baguQA.length ? baguQA : [{ q: '', a: '' }])
     const iList = parseToList(selectedExp.internshipExperiences)
-    const iAns = parseToList(selectedExp.internshipAnswers)
+    const iAns = parseToList(selectedExp.internshipAnswers, true)
     setEditInternshipQA(iList.length ? iList.map((q, i) => ({ q, a: iAns[i] || '' })) : [{ q: '', a: '' }])
     const pList = parseToList(selectedExp.projectExperiences)
-    const pAns = parseToList(selectedExp.projectAnswers)
+    const pAns = parseToList(selectedExp.projectAnswers, true)
     if (pList.length === 0 && selectedExp.projectExperience) {
       setEditProjectQA([{ q: String(selectedExp.projectExperience), a: '' }])
     } else {
-      setEditProjectQA(pList.length ? pList.map((q, i) => ({ q, a: (parseToList(selectedExp.projectAnswers)[i] || '') })) : [{ q: '', a: '' }])
+      setEditProjectQA(pList.length ? pList.map((q, i) => ({ q, a: (parseToList(selectedExp.projectAnswers, true)[i] || '') })) : [{ q: '', a: '' }])
     }
     const algoList = parseToList(selectedExp.algorithmQuestions)
-    const algoLinks = parseToList(selectedExp.algorithmLinks)
+    const algoLinks = parseToList(selectedExp.algorithmLinks, true)
     const fallbackLink = selectedExp.algorithmLink || ''
-    setEditAlgorithmQA(algoList.length ? algoList.map((q, i) => ({ q, link: algoLinks[i] || fallbackLink })) : [{ q: '', link: '' }])
+    setEditAlgorithmQA(algoList.length ? algoList.map((q, i) => ({ q, link: algoLinks[i] ?? (i === 0 ? fallbackLink : '') })) : [{ q: '', link: '' }])
     setEditingExp({ ...selectedExp })
   }
 
@@ -218,14 +249,14 @@ export default function InterviewSearch() {
       const algoLinks = validAlgo.map(x => x.link?.trim() || '')
       const exp = {
         ...editingExp,
-        baguQuestions: baguQ.length ? JSON.stringify(baguQ) : (editingExp.baguQuestions || null),
+        baguQuestions: baguQ.length ? JSON.stringify(baguQ) : null,
         baguAnswers: baguQ.length ? JSON.stringify(baguA) : null,
-        internshipExperiences: internshipQ.length ? JSON.stringify(internshipQ) : (editingExp.internshipExperiences || null),
+        internshipExperiences: internshipQ.length ? JSON.stringify(internshipQ) : null,
         internshipAnswers: internshipQ.length ? JSON.stringify(internshipA) : null,
-        projectExperiences: projectQ.length ? JSON.stringify(projectQ) : (editingExp.projectExperiences || null),
+        projectExperiences: projectQ.length ? JSON.stringify(projectQ) : null,
         projectAnswers: projectQ.length ? JSON.stringify(projectA) : null,
-        projectExperience: projectQ.length ? projectQ.join('\n') : (editingExp.projectExperience || null),
-        algorithmQuestions: algoQ.length ? JSON.stringify(algoQ) : (editingExp.algorithmQuestions || null),
+        projectExperience: projectQ.length ? projectQ.join('\n') : null,
+        algorithmQuestions: algoQ.length ? JSON.stringify(algoQ) : null,
         algorithmLinks: algoQ.length ? JSON.stringify(algoLinks) : null,
         algorithmLink: algoLinks[0] || null
       }
@@ -267,6 +298,20 @@ export default function InterviewSearch() {
       <section className="upload-section">
         <h3>新增面经</h3>
         <div className="upload-form">
+          <div className="form-group">
+            <label>粘贴面经原文（自动识别公司和题目）</label>
+            <textarea
+              value={rawText}
+              onChange={e => setRawText(e.target.value)}
+              rows={4}
+              placeholder="把牛客、小红书或聊天记录里的面经正文粘贴到这里，再点击智能识别"
+            />
+            <div className="form-actions-left">
+              <button type="button" className="btn-secondary" onClick={handleTextParse} disabled={parsingText}>
+                {parsingText ? '识别中...' : '智能识别文本'}
+              </button>
+            </div>
+          </div>
           <div className="form-row">
             <div className="form-group">
               <label>来源</label>
@@ -343,6 +388,11 @@ export default function InterviewSearch() {
           </div>
 
           <div className="form-group">
+            <label>大模型八股</label>
+            <textarea value={form.llmQuestions} onChange={e => setForm({ ...form, llmQuestions: e.target.value })} rows={2} />
+          </div>
+
+          <div className="form-group">
             <label>算法题（可多条，每条可填原题链接）</label>
             {(form.algorithmItems || [{ q: '', link: '' }]).map((item, i) => (
               <div key={i} className="algo-multi-row">
@@ -385,6 +435,15 @@ export default function InterviewSearch() {
               </label>
             </div>
             {uploadMsg && <span className="upload-msg">{uploadMsg}</span>}
+            {practiceExp?.id && (
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => navigate(`/ai-interview?experienceId=${practiceExp.id}`)}
+              >
+                用这篇面经练习
+              </button>
+            )}
           </div>
         </div>
       </section>
@@ -467,7 +526,10 @@ export default function InterviewSearch() {
               <h2>{selectedExp.company} {selectedExp.department ? `· ${selectedExp.department}` : ''}</h2>
               <p className="exp-meta">{selectedExp.position} · {selectedExp.type} · {selectedExp.source}</p>
               {!editingExp && (
-                <button className="exp-edit-btn" onClick={startEdit}>编辑</button>
+                <>
+                  <button className="btn-primary btn-sm" onClick={() => navigate(`/ai-interview?experienceId=${selectedExp.id}`)}>用这篇练习</button>
+                  <button className="exp-edit-btn" onClick={startEdit}>编辑</button>
+                </>
               )}
             </header>
             <div className="exp-detail-body">
@@ -500,7 +562,7 @@ export default function InterviewSearch() {
                   ) : (
                     <div className="bagu-qa-view">
                       {parseToList(selectedExp.internshipExperiences).map((item, i) => {
-                        const ans = parseToList(selectedExp.internshipAnswers)[i]
+                        const ans = parseToList(selectedExp.internshipAnswers, true)[i]
                         return (
                           <div key={i} className="bagu-qa-row">
                             <div className="bagu-q">{item}</div>
@@ -535,7 +597,7 @@ export default function InterviewSearch() {
                   ) : parseToList(selectedExp.projectExperiences).length > 0 ? (
                     <div className="bagu-qa-view">
                       {parseToList(selectedExp.projectExperiences).map((item, i) => {
-                        const ans = parseToList(selectedExp.projectAnswers)[i]
+                        const ans = parseToList(selectedExp.projectAnswers, true)[i]
                         return (
                           <div key={i} className="bagu-qa-row">
                             <div className="bagu-q">{item}</div>
@@ -581,7 +643,7 @@ export default function InterviewSearch() {
                   ) : (
                     <div className="bagu-qa-view">
                       {parseToList(selectedExp.baguQuestions).map((q, i) => {
-                        const answers = parseToList(selectedExp.baguAnswers)
+                        const answers = parseToList(selectedExp.baguAnswers, true)
                         const ans = answers[i]
                         return (
                           <div key={i} className="bagu-qa-row">
@@ -594,7 +656,13 @@ export default function InterviewSearch() {
                   )}
                 </section>
               )}
-              {selectedExp.llmQuestions && parseToList(selectedExp.llmQuestions).length > 0 && (
+              {editingExp && (
+                <div className="form-group">
+                  <label>大模型八股</label>
+                  <textarea value={editingExp.llmQuestions || ''} onChange={e => setEditingExp({ ...editingExp, llmQuestions: e.target.value })} rows={3} />
+                </div>
+              )}
+              {!editingExp && selectedExp.llmQuestions && parseToList(selectedExp.llmQuestions).length > 0 && (
                 <section className="exp-section">
                   <h4>大模型相关</h4>
                   <div className="exp-tags">
@@ -606,7 +674,7 @@ export default function InterviewSearch() {
               )}
               {((editingExp && editAlgorithmQA.length > 0) || parseToList(selectedExp.algorithmQuestions).length > 0) && (
                 <section className="exp-section">
-                  <h4>算法题 {editingExp ? <span className="exp-edit-hint">（可填原题链接）</span> : (parseToList(selectedExp.algorithmLinks).some((l, i) => l) || selectedExp.algorithmLink) && <span className="exp-edit-hint">（点击跳转原题）</span>}</h4>
+                  <h4>算法题 {editingExp ? <span className="exp-edit-hint">（可填原题链接）</span> : (parseToList(selectedExp.algorithmLinks, true).some((l, i) => l) || selectedExp.algorithmLink) && <span className="exp-edit-hint">（点击跳转原题）</span>}</h4>
                   {editingExp ? (
                     <div className="bagu-qa-edit">
                       {editAlgorithmQA.map((item, i) => (
@@ -627,8 +695,8 @@ export default function InterviewSearch() {
                   ) : (
                     <div className="exp-tags">
                       {parseToList(selectedExp.algorithmQuestions).map((q, i) => {
-                        const links = parseToList(selectedExp.algorithmLinks)
-                        const url = links[i] || selectedExp.algorithmLink
+                        const links = parseToList(selectedExp.algorithmLinks, true)
+                        const url = links[i] ?? (i === 0 ? selectedExp.algorithmLink : null)
                         return url ? (
                           <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="exp-detail-tag algo exp-algo-tag">
                             {q} ↗
@@ -639,7 +707,7 @@ export default function InterviewSearch() {
                       })}
                     </div>
                   )}
-                  {!editingExp && (parseToList(selectedExp.algorithmLinks).some(l => l) || selectedExp.algorithmLink) && (
+                  {!editingExp && (parseToList(selectedExp.algorithmLinks, true).some(l => l) || selectedExp.algorithmLink) && (
                     <span className="exp-edit-hint" style={{ display: 'block', marginTop: 8 }}>点击题目可跳转力扣/原题</span>
                   )}
                 </section>

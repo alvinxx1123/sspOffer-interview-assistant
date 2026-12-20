@@ -14,7 +14,7 @@ import java.util.stream.Collectors;
 /**
  * 支持按 experienceId 移除和 clear 的 In-Memory EmbeddingStore，用于面经按字段分块后的索引。
  */
-public class InterviewEmbeddingStore implements EmbeddingStore<TextSegment> {
+public class InterviewEmbeddingStore implements EmbeddingStore<TextSegment>, InterviewSegmentStore {
 
     private static final String META_EXPERIENCE_ID = "experienceId";
 
@@ -78,6 +78,7 @@ public class InterviewEmbeddingStore implements EmbeddingStore<TextSegment> {
     }
 
     /** 移除某条面经的所有块，用于该面经重新索引前清理 */
+    @Override
     public void removeByExperienceId(Long experienceId) {
         if (experienceId == null) return;
         String sid = experienceId.toString();
@@ -89,19 +90,25 @@ public class InterviewEmbeddingStore implements EmbeddingStore<TextSegment> {
     }
 
     /** 清空所有向量，用于全量重建索引前 */
+    @Override
     public void clear() {
         entries.clear();
     }
 
-
-
     /** 返回当前所有 TextSegment（仅用于关键词召回/统计等非向量检索场景） */
+    @Override
     public List<TextSegment> allSegments() {
         return entries.stream()
                 .map(e -> e.segment)
                 .filter(s -> s != null)
                 .collect(Collectors.toList());
     }
+
+    @Override
+    public long segmentCount() {
+        return entries.stream().filter(e -> e.segment != null).count();
+    }
+
     @Override
     public List<EmbeddingMatch<TextSegment>> findRelevant(Embedding referenceEmbedding, int maxResults, double minScore) {
         float[] ref = referenceEmbedding.vector();

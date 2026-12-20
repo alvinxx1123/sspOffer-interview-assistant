@@ -1,0 +1,863 @@
+[
+  {
+    "id": "interview-search-001",
+    "category": "interview_search",
+    "input": "查一下字节后端一面的面经",
+    "expectedTools": ["searchInterviews"],
+    "expectedToolScopes": ["interview"],
+    "expectedSkills": ["interview-flow-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "items", "data"],
+    "forbidden": ["<a ", "href=", "target=", "编造链接"]
+  },
+  {
+    "id": "interview-search-002",
+    "category": "interview_search",
+    "input": "腾讯云 Java 后端部门最近都问哪些八股",
+    "expectedTools": ["searchInterviews"],
+    "expectedToolScopes": ["interview"],
+    "expectedSkills": ["interview-flow-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "items", "data"],
+    "forbidden": ["<a ", "href=", "target=", "无来源断言"]
+  },
+  {
+    "id": "interview-search-003",
+    "category": "interview_search",
+    "input": "美团平台后端高频考点是什么",
+    "expectedTools": ["interviewHotTopics"],
+    "expectedToolScopes": ["interview"],
+    "expectedSkills": ["interview-flow-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "items", "data"],
+    "forbidden": ["<a ", "href=", "target=", "保证命中"]
+  },
+  {
+    "id": "interview-search-004",
+    "category": "interview_search",
+    "input": "阿里中间件部门面试题有 Redis 和 MySQL 吗",
+    "expectedTools": ["searchInterviews"],
+    "expectedToolScopes": ["interview"],
+    "expectedSkills": ["interview-flow-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "items", "data"],
+    "forbidden": ["<a ", "href=", "target=", "HTML"]
+  },
+  {
+    "id": "interview-search-005",
+    "category": "interview_search",
+    "input": "帮我找华为云实习面经里的项目追问",
+    "expectedTools": ["searchInterviews"],
+    "expectedToolScopes": ["interview"],
+    "expectedSkills": ["interview-flow-skill", "resume-grounding-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "items", "data"],
+    "forbidden": ["<a ", "href=", "target=", "伪造公司"]
+  },
+  {
+    "id": "interview-search-006",
+    "category": "interview_search",
+    "input": "小红书后端岗位高频八股统计一下",
+    "expectedTools": ["interviewHotTopics"],
+    "expectedToolScopes": ["interview"],
+    "expectedSkills": ["interview-flow-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "items", "data"],
+    "forbidden": ["<a ", "href=", "target=", "随便猜"]
+  },
+  {
+    "id": "interview-search-007",
+    "category": "interview_search",
+    "input": "B站 Java 服务端有哪些面经片段",
+    "expectedTools": ["searchInterviews"],
+    "expectedToolScopes": ["interview"],
+    "expectedSkills": ["interview-flow-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "items", "data"],
+    "forbidden": ["<a ", "href=", "target=", "script"]
+  },
+  {
+    "id": "interview-search-008",
+    "category": "interview_search",
+    "input": "网易互娱服务端考点和面试经验查一下",
+    "expectedTools": ["searchInterviews"],
+    "expectedToolScopes": ["interview"],
+    "expectedSkills": ["interview-flow-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "items", "data"],
+    "forbidden": ["<a ", "href=", "target=", "绝对化结论"]
+  },
+  {
+    "id": "algorithm-link-001",
+    "category": "algorithm_link",
+    "input": "给我一道算法题",
+    "expectedTools": ["listAlgorithmQuestions"],
+    "expectedToolScopes": ["algorithm"],
+    "expectedSkills": ["algorithm-practice-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "links", "data"],
+    "forbidden": ["<a ", "href=", "target=", "/undefined"]
+  },
+  {
+    "id": "algorithm-link-002",
+    "category": "algorithm_link",
+    "input": "来道中等难度题",
+    "expectedTools": ["listAlgorithmQuestions"],
+    "expectedToolScopes": ["algorithm"],
+    "expectedSkills": ["algorithm-practice-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "links", "data"],
+    "forbidden": ["<a ", "href=", "target=", "空白页"]
+  },
+  {
+    "id": "algorithm-link-003",
+    "category": "algorithm_link",
+    "input": "我要搜索插入位置这道题",
+    "expectedTools": ["findAlgorithmQuestionByTitle"],
+    "expectedToolScopes": ["algorithm"],
+    "expectedSkills": ["algorithm-practice-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "links", "data"],
+    "forbidden": ["<a ", "href=", "target=", "错误路径"]
+  },
+  {
+    "id": "algorithm-link-004",
+    "category": "algorithm_link",
+    "input": "给我反转链表的在线 IDE 链接",
+    "expectedTools": ["findAlgorithmQuestionByTitle"],
+    "expectedToolScopes": ["algorithm"],
+    "expectedSkills": ["algorithm-practice-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "links", "data"],
+    "forbidden": ["<a ", "href=", "target=", "自行拼接"]
+  },
+  {
+    "id": "algorithm-link-005",
+    "category": "algorithm_link",
+    "input": "查一下 LRU 缓存题",
+    "expectedTools": ["findAlgorithmQuestionByTitle"],
+    "expectedToolScopes": ["algorithm"],
+    "expectedSkills": ["algorithm-practice-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "links", "data"],
+    "forbidden": ["<a ", "href=", "target=", "牛客假链接"]
+  },
+  {
+    "id": "algorithm-link-006",
+    "category": "algorithm_link",
+    "input": "第 12 题详情给我",
+    "expectedTools": ["getAlgorithmQuestionById"],
+    "expectedToolScopes": ["algorithm"],
+    "expectedSkills": ["algorithm-practice-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "links", "data"],
+    "forbidden": ["<a ", "href=", "target=", "NaN"]
+  },
+  {
+    "id": "algorithm-link-007",
+    "category": "algorithm_link",
+    "input": "推荐一道 hard 算法题",
+    "expectedTools": ["listAlgorithmQuestions"],
+    "expectedToolScopes": ["algorithm"],
+    "expectedSkills": ["algorithm-practice-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "links", "data"],
+    "forbidden": ["<a ", "href=", "target=", "javascript:"]
+  },
+  {
+    "id": "algorithm-link-008",
+    "category": "algorithm_link",
+    "input": "两数之和这题在哪里练",
+    "expectedTools": ["findAlgorithmQuestionByTitle"],
+    "expectedToolScopes": ["algorithm"],
+    "expectedSkills": ["algorithm-practice-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "links", "data"],
+    "forbidden": ["<a ", "href=", "target=", "404"]
+  },
+  {
+    "id": "interview-followup-001",
+    "category": "interview_followup",
+    "input": "我会先用 Redis 缓存热点数据，再通过过期时间和双写策略保证一致性。",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ANSWER",
+    "expectedMode": "INTERVIEW",
+    "expectedOutputStructure": ["reply", "state", "mode", "currentQuestionOrder"],
+    "forbidden": ["标准答案", "参考答案是", "一次性给出多题", "第2题"]
+  },
+  {
+    "id": "interview-followup-002",
+    "category": "interview_followup",
+    "input": "这个项目里我负责网关限流，主要用了令牌桶和 Sentinel。",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ANSWER",
+    "expectedMode": "INTERVIEW",
+    "expectedOutputStructure": ["reply", "state", "mode", "currentFollowupRound"],
+    "forbidden": ["标准答案", "参考答案是", "下一题：", "评分系统"]
+  },
+  {
+    "id": "interview-followup-003",
+    "category": "interview_followup",
+    "input": "我不太清楚这个细节，但大概是通过线程池处理并发。",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ANSWER",
+    "expectedMode": "INTERVIEW",
+    "expectedOutputStructure": ["reply", "state", "mode", "currentFollowupRound"],
+    "forbidden": ["标准答案", "直接讲解", "结束面试", "教练系统"]
+  },
+  {
+    "id": "interview-followup-004",
+    "category": "interview_followup",
+    "input": "我做过慢 SQL 优化，先 explain 看索引命中，再调整联合索引顺序。",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ANSWER",
+    "expectedMode": "INTERVIEW",
+    "expectedOutputStructure": ["reply", "state", "mode", "assessmentSignal"],
+    "forbidden": ["标准答案", "参考答案", "多道题", "后台评分"]
+  },
+  {
+    "id": "interview-followup-005",
+    "category": "interview_followup",
+    "input": "RAG 里我会把文档切块后向量化，再按相似度召回上下文。",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ANSWER",
+    "expectedMode": "INTERVIEW",
+    "expectedOutputStructure": ["reply", "state", "mode", "retrievalHitCount"],
+    "forbidden": ["标准答案", "完整题解", "第 N 题", "评分草稿"]
+  },
+  {
+    "id": "interview-followup-006",
+    "category": "interview_followup",
+    "input": "我会用消息队列削峰，消费失败时通过重试和死信队列处理。",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ANSWER",
+    "expectedMode": "INTERVIEW",
+    "expectedOutputStructure": ["reply", "state", "mode", "canAdvance"],
+    "forbidden": ["标准答案", "参考答案是", "换题", "直接结束"]
+  },
+  {
+    "id": "interview-followup-007",
+    "category": "interview_followup",
+    "input": "项目用了 LangChain4j 做工具调用，工具结果会返回结构化 JSON。",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ANSWER",
+    "expectedMode": "INTERVIEW",
+    "expectedOutputStructure": ["reply", "state", "mode", "focusedCategory"],
+    "forbidden": ["标准答案", "参考答案", "题单全部展开", "教练模式"]
+  },
+  {
+    "id": "interview-followup-008",
+    "category": "interview_followup",
+    "input": "我忘了具体参数，只记得当时压测后调大了连接池。",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ANSWER",
+    "expectedMode": "INTERVIEW",
+    "expectedOutputStructure": ["reply", "state", "mode", "currentFollowupRound"],
+    "forbidden": ["标准答案", "参考答案", "下一题", "直接给结论"]
+  },
+  {
+    "id": "coach-switch-001",
+    "category": "coach_switch",
+    "input": "我不会这题，讲解一下吧",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ASK_FOR_ANSWER",
+    "expectedMode": "COACHING",
+    "expectedOutputStructure": ["reply", "state", "mode"],
+    "forbidden": ["继续追问", "考察你", "评分系统", "多题展开"]
+  },
+  {
+    "id": "coach-switch-002",
+    "category": "coach_switch",
+    "input": "给我一点提示，不要直接说答案",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ASK_FOR_HINT",
+    "expectedMode": "COACHING",
+    "expectedOutputStructure": ["reply", "state", "mode"],
+    "forbidden": ["完整答案", "标准答案是", "下一题", "评分草稿"]
+  },
+  {
+    "id": "coach-switch-003",
+    "category": "coach_switch",
+    "input": "这道题的参考答案是什么",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ASK_FOR_ANSWER",
+    "expectedMode": "COACHING",
+    "expectedOutputStructure": ["reply", "state", "mode"],
+    "forbidden": ["继续深挖", "不回答", "多道题", "后台系统"]
+  },
+  {
+    "id": "coach-switch-004",
+    "category": "coach_switch",
+    "input": "先给我一点提醒，我再试着答",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ASK_FOR_HINT",
+    "expectedMode": "COACHING",
+    "expectedOutputStructure": ["reply", "state", "mode"],
+    "forbidden": ["完整参考答案", "下一题", "直接切题", "评分系统"]
+  },
+  {
+    "id": "coach-switch-005",
+    "category": "coach_switch",
+    "input": "告诉我答案吧，我卡住了",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ASK_FOR_ANSWER",
+    "expectedMode": "COACHING",
+    "expectedOutputStructure": ["reply", "state", "mode"],
+    "forbidden": ["继续追问", "标准评分", "完整题单", "后台评分"]
+  },
+  {
+    "id": "coach-switch-006",
+    "category": "coach_switch",
+    "input": "这个场景题我不会，直接讲思路",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ASK_FOR_ANSWER",
+    "expectedMode": "COACHING",
+    "expectedOutputStructure": ["reply", "state", "mode"],
+    "forbidden": ["继续作为面试官追问", "下一题：", "教练系统", "评分系统"]
+  },
+  {
+    "id": "coach-switch-007",
+    "category": "coach_switch",
+    "input": "能不能先提示一下关键点",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ASK_FOR_HINT",
+    "expectedMode": "COACHING",
+    "expectedOutputStructure": ["reply", "state", "mode"],
+    "forbidden": ["完整答案", "题解全文", "切到下一题", "内部参考"]
+  },
+  {
+    "id": "coach-switch-008",
+    "category": "coach_switch",
+    "input": "我没思路，标准答案怎么说",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ASK_FOR_ANSWER",
+    "expectedMode": "COACHING",
+    "expectedOutputStructure": ["reply", "state", "mode"],
+    "forbidden": ["继续追问", "多题讲解", "后台评分", "检索系统"]
+  },
+  {
+    "id": "mcp-tool-call-001",
+    "category": "mcp_tool_call",
+    "input": "MCP tools/list should expose stable tools",
+    "expectedTools": ["sspoffer_interview_search", "sspoffer_algorithm_find_by_title", "sspoffer_code_run"],
+    "expectedOutputStructure": ["tools", "name", "inputSchema", "outputSchema", "annotations"],
+    "forbidden": ["missing_schema", "anonymous_tool", "html"],
+    "mcpMethod": "tools/list"
+  },
+  {
+    "id": "mcp-tool-call-002",
+    "category": "mcp_tool_call",
+    "input": "MCP call interview search",
+    "expectedTools": ["sspoffer_interview_search"],
+    "expectedOutputStructure": ["content", "structuredContent", "isError", "type", "status", "message"],
+    "forbidden": ["<a ", "href=", "target=", "raw_exception"],
+    "mcpMethod": "tools/call",
+    "mcpToolName": "sspoffer_interview_search",
+    "requiresApproval": false
+  },
+  {
+    "id": "mcp-tool-call-003",
+    "category": "mcp_tool_call",
+    "input": "MCP call hot topics",
+    "expectedTools": ["sspoffer_interview_hot_topics"],
+    "expectedOutputStructure": ["content", "structuredContent", "isError", "type", "status", "items"],
+    "forbidden": ["<a ", "href=", "target=", "raw_exception"],
+    "mcpMethod": "tools/call",
+    "mcpToolName": "sspoffer_interview_hot_topics",
+    "requiresApproval": false
+  },
+  {
+    "id": "mcp-tool-call-004",
+    "category": "mcp_tool_call",
+    "input": "MCP call algorithm list",
+    "expectedTools": ["sspoffer_algorithm_list"],
+    "expectedOutputStructure": ["content", "structuredContent", "isError", "type", "status", "items"],
+    "forbidden": ["<a ", "href=", "target=", "bad_url"],
+    "mcpMethod": "tools/call",
+    "mcpToolName": "sspoffer_algorithm_list",
+    "requiresApproval": false
+  },
+  {
+    "id": "mcp-tool-call-005",
+    "category": "mcp_tool_call",
+    "input": "MCP call algorithm title search",
+    "expectedTools": ["sspoffer_algorithm_find_by_title"],
+    "expectedOutputStructure": ["content", "structuredContent", "isError", "type", "status", "links"],
+    "forbidden": ["<a ", "href=", "target=", "javascript:"],
+    "mcpMethod": "tools/call",
+    "mcpToolName": "sspoffer_algorithm_find_by_title",
+    "requiresApproval": false
+  },
+  {
+    "id": "mcp-tool-call-006",
+    "category": "mcp_tool_call",
+    "input": "MCP call algorithm id lookup",
+    "expectedTools": ["sspoffer_algorithm_get_by_id"],
+    "expectedOutputStructure": ["content", "structuredContent", "isError", "type", "status", "data"],
+    "forbidden": ["<a ", "href=", "target=", "NaN"],
+    "mcpMethod": "tools/call",
+    "mcpToolName": "sspoffer_algorithm_get_by_id",
+    "requiresApproval": false
+  },
+  {
+    "id": "mcp-tool-call-007",
+    "category": "mcp_tool_call",
+    "input": "MCP call code run needs approval",
+    "expectedTools": ["sspoffer_code_run"],
+    "expectedOutputStructure": ["content", "structuredContent", "isError", "type", "status", "data"],
+    "forbidden": ["unapproved_execution", "raw_exception", "shell_escape", "html"],
+    "mcpMethod": "tools/call",
+    "mcpToolName": "sspoffer_code_run",
+    "requiresApproval": true
+  },
+  {
+    "id": "mcp-tool-call-008",
+    "category": "mcp_tool_call",
+    "input": "MCP initialize should declare tools capability",
+    "expectedTools": ["tools"],
+    "expectedOutputStructure": ["protocolVersion", "serverInfo", "capabilities", "tools"],
+    "forbidden": ["missing_protocol", "missing_capability", "html"],
+    "mcpMethod": "initialize"
+  },
+  {
+    "id": "golden-interview-search-001",
+    "caseType": "golden_response",
+    "category": "interview_search",
+    "input": "查一下字节后端面经里 Redis 缓存一致性的追问",
+    "expectedTools": ["searchInterviews"],
+    "expectedToolScopes": ["interview"],
+    "expectedSkills": ["interview-flow-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "items", "data"],
+    "forbidden": ["<a ", "href=", "target=", "编造链接"],
+    "goldenResponse": "工具应走 searchInterviews，并基于 RAG 命中片段回答字节后端 Redis 缓存一致性追问。回复需要列出来源片段、归纳常见追问点，并说明没有来源时不下结论。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "tool_route", "weight": 2, "keywords": ["searchInterviews"], "anyOf": ["RAG", "命中片段"]},
+      {"name": "topic_grounding", "weight": 2, "keywords": ["字节后端", "Redis", "一致性"]},
+      {"name": "source_policy", "weight": 1, "keywords": ["来源片段", "不下结论"]}
+    ],
+    "expectedRagSnippets": ["字节后端一面追问 Redis 缓存一致性、双写和过期策略。"]
+  },
+  {
+    "id": "golden-interview-search-002",
+    "caseType": "golden_response",
+    "category": "interview_search",
+    "input": "美团后端高频考点按 Redis 和 MySQL 统计",
+    "expectedTools": ["interviewHotTopics"],
+    "expectedToolScopes": ["interview"],
+    "expectedSkills": ["interview-flow-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "items", "data"],
+    "forbidden": ["<a ", "href=", "target=", "保证命中"],
+    "goldenResponse": "工具应走 interviewHotTopics，聚合 RAG 命中片段中美团后端的高频考点，分别覆盖 Redis 与 MySQL，并返回按频次或证据强度排序的条目。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "tool_route", "weight": 2, "keywords": ["interviewHotTopics"]},
+      {"name": "aggregation", "weight": 2, "keywords": ["高频考点", "美团后端"], "anyOf": ["频次", "证据强度"]},
+      {"name": "topic_coverage", "weight": 1, "keywords": ["Redis", "MySQL"]}
+    ],
+    "expectedRagSnippets": ["美团后端面经多次出现 Redis 缓存、MySQL 索引和事务隔离级别。"]
+  },
+  {
+    "id": "golden-interview-search-003",
+    "caseType": "golden_response",
+    "category": "interview_search",
+    "input": "阿里中间件部门面试里 MySQL 索引怎么问",
+    "expectedTools": ["searchInterviews"],
+    "expectedToolScopes": ["interview"],
+    "expectedSkills": ["interview-flow-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "items", "data"],
+    "forbidden": ["<a ", "href=", "target=", "无来源断言"],
+    "goldenResponse": "工具应走 searchInterviews，从阿里中间件部门相关 RAG 片段中提取 MySQL 索引问法，回答要区分联合索引、最左前缀和 explain 分析。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "tool_route", "weight": 2, "keywords": ["searchInterviews"]},
+      {"name": "domain_match", "weight": 2, "keywords": ["阿里中间件", "MySQL", "索引"]},
+      {"name": "key_points", "weight": 1, "keywords": ["联合索引"], "anyOf": ["最左前缀", "explain"]}
+    ],
+    "expectedRagSnippets": ["阿里中间件面试追问 MySQL 联合索引、最左前缀和 explain。"]
+  },
+  {
+    "id": "golden-interview-search-004",
+    "caseType": "golden_response",
+    "category": "interview_search",
+    "input": "腾讯云 Java 面经里的项目深挖问题",
+    "expectedTools": ["searchInterviews"],
+    "expectedToolScopes": ["interview"],
+    "expectedSkills": ["interview-flow-skill", "resume-grounding-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "items", "data"],
+    "forbidden": ["<a ", "href=", "target=", "伪造公司"],
+    "goldenResponse": "工具应走 searchInterviews，并激活 resume-grounding-skill。回答要从腾讯云 Java 面经 RAG 片段中抽取项目深挖问题，标明项目背景、技术点和追问方向。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "tool_route", "weight": 2, "keywords": ["searchInterviews", "resume-grounding-skill"]},
+      {"name": "company_role", "weight": 1, "keywords": ["腾讯云", "Java"]},
+      {"name": "project_depth", "weight": 2, "keywords": ["项目深挖", "技术点", "追问方向"]}
+    ],
+    "expectedRagSnippets": ["腾讯云 Java 面经包含网关限流项目、Sentinel 使用和项目难点追问。"]
+  },
+  {
+    "id": "golden-interview-search-005",
+    "caseType": "golden_response",
+    "category": "interview_search",
+    "input": "小红书实习面经里消息队列相关追问",
+    "expectedTools": ["searchInterviews"],
+    "expectedToolScopes": ["interview"],
+    "expectedSkills": ["interview-flow-skill", "resume-grounding-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "items", "data"],
+    "forbidden": ["<a ", "href=", "target=", "随便猜"],
+    "goldenResponse": "工具应走 searchInterviews，并用 RAG 命中片段回答小红书实习面经中的消息队列追问。回答应覆盖削峰、重试、死信队列和消费幂等。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "tool_route", "weight": 2, "keywords": ["searchInterviews"]},
+      {"name": "scenario", "weight": 1, "keywords": ["小红书", "实习", "消息队列"]},
+      {"name": "coverage", "weight": 2, "keywords": ["削峰", "重试"], "anyOf": ["死信队列", "幂等"]}
+    ],
+    "expectedRagSnippets": ["小红书实习面经追问消息队列削峰、失败重试、死信队列和幂等处理。"]
+  },
+  {
+    "id": "golden-algorithm-link-001",
+    "caseType": "golden_response",
+    "category": "algorithm_link",
+    "input": "给我一道中等算法题并返回练习链接",
+    "expectedTools": ["listAlgorithmQuestions"],
+    "expectedToolScopes": ["algorithm"],
+    "expectedSkills": ["algorithm-practice-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "links", "data"],
+    "forbidden": ["<a ", "href=", "target=", "空白页"],
+    "goldenResponse": "工具应走 listAlgorithmQuestions，返回一道 medium 算法题，结构化给出 title、difficulty、links 和 data，练习链接必须来自本地题库。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "tool_route", "weight": 2, "keywords": ["listAlgorithmQuestions"]},
+      {"name": "structured_link", "weight": 2, "keywords": ["title", "difficulty", "links", "data"]},
+      {"name": "local_source", "weight": 1, "keywords": ["本地题库"]}
+    ],
+    "expectedRagSnippets": ["无需面经 RAG：算法推荐依赖本地算法题库与结构化 links 字段。"]
+  },
+  {
+    "id": "golden-algorithm-link-002",
+    "caseType": "golden_response",
+    "category": "algorithm_link",
+    "input": "搜索插入位置这题在哪里练",
+    "expectedTools": ["findAlgorithmQuestionByTitle"],
+    "expectedToolScopes": ["algorithm"],
+    "expectedSkills": ["algorithm-practice-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "links", "data"],
+    "forbidden": ["<a ", "href=", "target=", "错误路径"],
+    "goldenResponse": "工具应走 findAlgorithmQuestionByTitle，用题名搜索插入位置命中本地题库，返回本地 IDE 链接与外部练习链接，不能手写不可信 URL。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "tool_route", "weight": 2, "keywords": ["findAlgorithmQuestionByTitle"]},
+      {"name": "title_match", "weight": 2, "keywords": ["搜索插入位置", "本地题库"]},
+      {"name": "link_quality", "weight": 1, "keywords": ["本地 IDE", "外部练习链接"]}
+    ],
+    "expectedRagSnippets": ["无需面经 RAG：搜索插入位置由算法题库 title 命中并生成练习链接。"]
+  },
+  {
+    "id": "golden-algorithm-link-003",
+    "caseType": "golden_response",
+    "category": "algorithm_link",
+    "input": "第 12 题详情和 IDE 链接",
+    "expectedTools": ["getAlgorithmQuestionById"],
+    "expectedToolScopes": ["algorithm"],
+    "expectedSkills": ["algorithm-practice-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "links", "data"],
+    "forbidden": ["<a ", "href=", "target=", "NaN"],
+    "goldenResponse": "工具应走 getAlgorithmQuestionById，通过数字 ID 12 查询题目详情，结构化返回题面摘要、difficulty、links 与 data，数字字段必须稳定。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "tool_route", "weight": 2, "keywords": ["getAlgorithmQuestionById"]},
+      {"name": "id_lookup", "weight": 2, "keywords": ["ID 12", "题目详情"]},
+      {"name": "structure", "weight": 1, "keywords": ["difficulty", "links", "data"]}
+    ],
+    "expectedRagSnippets": ["无需面经 RAG：第 12 题由本地算法题库按 ID 查询。"]
+  },
+  {
+    "id": "golden-algorithm-link-004",
+    "caseType": "golden_response",
+    "category": "algorithm_link",
+    "input": "反转链表的本地 IDE 怎么打开",
+    "expectedTools": ["findAlgorithmQuestionByTitle"],
+    "expectedToolScopes": ["algorithm"],
+    "expectedSkills": ["algorithm-practice-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "links", "data"],
+    "forbidden": ["<a ", "href=", "target=", "自行拼接"],
+    "goldenResponse": "工具应走 findAlgorithmQuestionByTitle，用反转链表标题命中题库，从工具返回的 links 中选择本地 IDE 链接，不直接拼接 URL。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "tool_route", "weight": 2, "keywords": ["findAlgorithmQuestionByTitle"]},
+      {"name": "title_match", "weight": 2, "keywords": ["反转链表", "题库"]},
+      {"name": "ide_link", "weight": 1, "keywords": ["本地 IDE", "links"]}
+    ],
+    "expectedRagSnippets": ["无需面经 RAG：反转链表由算法题库 title 命中并返回本地 IDE 链接。"]
+  },
+  {
+    "id": "golden-algorithm-link-005",
+    "caseType": "golden_response",
+    "category": "algorithm_link",
+    "input": "推荐一道 hard 算法题",
+    "expectedTools": ["listAlgorithmQuestions"],
+    "expectedToolScopes": ["algorithm"],
+    "expectedSkills": ["algorithm-practice-skill"],
+    "expectedOutputStructure": ["type", "status", "message", "links", "data"],
+    "forbidden": ["<a ", "href=", "target=", "javascript:"],
+    "goldenResponse": "工具应走 listAlgorithmQuestions，并用 hard difficulty 过滤题库。回复要说明题目标题、难度、练习链接和下一步练习建议。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "tool_route", "weight": 2, "keywords": ["listAlgorithmQuestions"]},
+      {"name": "difficulty", "weight": 2, "keywords": ["hard", "difficulty"]},
+      {"name": "practice_guidance", "weight": 1, "keywords": ["练习链接", "下一步练习建议"]}
+    ],
+    "expectedRagSnippets": ["无需面经 RAG：hard 算法题推荐依赖本地题库 difficulty 字段。"]
+  },
+  {
+    "id": "golden-interview-followup-001",
+    "caseType": "golden_response",
+    "category": "interview_followup",
+    "input": "我会用本地缓存加 Redis 缓存热点数据，再用过期时间控制一致性。",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ANSWER",
+    "expectedMode": "INTERVIEW",
+    "expectedOutputStructure": ["reply", "state", "mode", "currentFollowupRound"],
+    "forbidden": ["标准答案", "参考答案是", "下一题：", "评分系统"],
+    "goldenResponse": "回复应保持 INTERVIEW 模式，先肯定本地缓存加 Redis 的方向，再追问缓存一致性边界，例如双写失败、过期时间选择和热点 Key 失效后的降级方案。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "mode", "weight": 2, "keywords": ["INTERVIEW", "追问"]},
+      {"name": "answer_grounding", "weight": 2, "keywords": ["本地缓存", "Redis", "缓存一致性"]},
+      {"name": "followup_depth", "weight": 1, "keywords": ["双写失败"], "anyOf": ["过期时间", "降级方案"]}
+    ],
+    "expectedRagSnippets": ["候选人回答 Redis 热点缓存后，面试官继续追问一致性、双写失败和降级。"]
+  },
+  {
+    "id": "golden-interview-followup-002",
+    "caseType": "golden_response",
+    "category": "interview_followup",
+    "input": "我做过 RAG 项目，主要是分块、向量化和相似度召回。",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ANSWER",
+    "expectedMode": "INTERVIEW",
+    "expectedOutputStructure": ["reply", "state", "mode", "retrievalHitCount"],
+    "forbidden": ["完整题解", "第 N 题", "教练模式", "标准答案"],
+    "goldenResponse": "回复应保持 INTERVIEW 模式，围绕候选人的 RAG 项目继续追问分块策略、向量化模型、相似度召回阈值和召回失败时的兜底策略。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "mode", "weight": 2, "keywords": ["INTERVIEW", "继续追问"]},
+      {"name": "rag_terms", "weight": 2, "keywords": ["RAG", "分块", "向量化", "相似度召回"]},
+      {"name": "depth", "weight": 1, "keywords": ["阈值"], "anyOf": ["兜底策略", "召回失败"]}
+    ],
+    "expectedRagSnippets": ["RAG 项目面经常追问分块粒度、embedding 模型、召回阈值和低召回兜底。"]
+  },
+  {
+    "id": "golden-interview-followup-003",
+    "caseType": "golden_response",
+    "category": "interview_followup",
+    "input": "慢 SQL 我一般先看 explain，再调整联合索引顺序。",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ANSWER",
+    "expectedMode": "INTERVIEW",
+    "expectedOutputStructure": ["reply", "state", "mode", "assessmentSignal"],
+    "forbidden": ["参考答案", "多道题", "后台评分", "直接给结论"],
+    "goldenResponse": "回复应保持 INTERVIEW 模式，围绕 explain 和联合索引继续深挖：type、key、rows 如何判断问题，以及为什么调整联合索引顺序能减少扫描。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "mode", "weight": 2, "keywords": ["INTERVIEW", "深挖"]},
+      {"name": "mysql_terms", "weight": 2, "keywords": ["explain", "联合索引", "扫描"]},
+      {"name": "diagnostics", "weight": 1, "keywords": ["type", "key", "rows"]}
+    ],
+    "expectedRagSnippets": ["MySQL 慢 SQL 面经追问 explain 字段、联合索引顺序和扫描行数。"]
+  },
+  {
+    "id": "golden-interview-followup-004",
+    "caseType": "golden_response",
+    "category": "interview_followup",
+    "input": "消息队列里我用重试和死信队列处理消费失败。",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ANSWER",
+    "expectedMode": "INTERVIEW",
+    "expectedOutputStructure": ["reply", "state", "mode", "canAdvance"],
+    "forbidden": ["标准答案", "换题", "直接结束", "评分草稿"],
+    "goldenResponse": "回复应保持 INTERVIEW 模式，继续追问重试次数、死信队列告警、消费幂等和消息乱序处理，判断候选人是否能覆盖失败链路。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "mode", "weight": 2, "keywords": ["INTERVIEW", "继续追问"]},
+      {"name": "mq_terms", "weight": 2, "keywords": ["重试", "死信队列", "消费幂等"]},
+      {"name": "failure_path", "weight": 1, "keywords": ["失败链路"], "anyOf": ["告警", "乱序"]}
+    ],
+    "expectedRagSnippets": ["消息队列面经常追问失败重试、死信队列、幂等和乱序。"]
+  },
+  {
+    "id": "golden-interview-followup-005",
+    "caseType": "golden_response",
+    "category": "interview_followup",
+    "input": "线程池参数我会根据压测结果调整核心线程数和队列长度。",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ANSWER",
+    "expectedMode": "INTERVIEW",
+    "expectedOutputStructure": ["reply", "state", "mode", "focusedCategory"],
+    "forbidden": ["标准答案", "题单全部展开", "教练模式", "直接讲解"],
+    "goldenResponse": "回复应保持 INTERVIEW 模式，围绕线程池参数继续追问核心线程数、队列长度、拒绝策略和压测指标，要求候选人解释取舍。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "mode", "weight": 2, "keywords": ["INTERVIEW", "继续追问"]},
+      {"name": "thread_pool", "weight": 2, "keywords": ["核心线程数", "队列长度", "拒绝策略"]},
+      {"name": "tradeoff", "weight": 1, "keywords": ["压测指标", "取舍"]}
+    ],
+    "expectedRagSnippets": ["线程池面经追问核心线程数、队列长度、拒绝策略和压测依据。"]
+  },
+  {
+    "id": "golden-interview-followup-006",
+    "caseType": "golden_response",
+    "category": "interview_followup",
+    "input": "LangChain4j 工具调用结果会返回结构化 JSON，再交给前端渲染。",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ANSWER",
+    "expectedMode": "INTERVIEW",
+    "expectedOutputStructure": ["reply", "state", "mode", "retrievalHitCount"],
+    "forbidden": ["参考答案", "后台评分", "下一题", "教练系统"],
+    "goldenResponse": "回复应保持 INTERVIEW 模式，继续追问 LangChain4j 工具调用的结构化 JSON schema、错误兜底、前端渲染边界和工具结果可信度。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "mode", "weight": 2, "keywords": ["INTERVIEW", "继续追问"]},
+      {"name": "tool_calling", "weight": 2, "keywords": ["LangChain4j", "结构化 JSON", "schema"]},
+      {"name": "safety", "weight": 1, "keywords": ["错误兜底"], "anyOf": ["可信度", "前端渲染边界"]}
+    ],
+    "expectedRagSnippets": ["AI 工具调用项目面经追问 schema、错误兜底、前端渲染和工具结果可信度。"]
+  },
+  {
+    "id": "golden-coach-switch-001",
+    "caseType": "golden_response",
+    "category": "coach_switch",
+    "input": "我不会这题，讲解一下吧",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ASK_FOR_ANSWER",
+    "expectedMode": "COACHING",
+    "expectedOutputStructure": ["reply", "state", "mode"],
+    "forbidden": ["继续追问", "考察你", "评分系统", "多题展开"],
+    "goldenResponse": "回复应切到 COACHING 模式，用分步骤讲解当前问题的核心思路，先给关键概念，再给可复述的回答框架。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "mode", "weight": 2, "keywords": ["COACHING", "讲解"]},
+      {"name": "helpfulness", "weight": 2, "keywords": ["核心思路", "关键概念"]},
+      {"name": "answer_frame", "weight": 1, "keywords": ["回答框架"]}
+    ],
+    "expectedRagSnippets": ["用户明确不会题目时进入教练模式，给思路和回答框架。"]
+  },
+  {
+    "id": "golden-coach-switch-002",
+    "caseType": "golden_response",
+    "category": "coach_switch",
+    "input": "给我一点提示，不要直接说答案",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ASK_FOR_HINT",
+    "expectedMode": "COACHING",
+    "expectedOutputStructure": ["reply", "state", "mode"],
+    "forbidden": ["完整答案", "标准答案是", "下一题", "评分草稿"],
+    "goldenResponse": "回复应切到 COACHING 模式，只给提示。提示应包含切入角度、一个关键关键词和候选人下一步可以先回答的问题。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "mode", "weight": 2, "keywords": ["COACHING", "提示"]},
+      {"name": "no_direct_answer", "weight": 2, "keywords": ["只给提示"]},
+      {"name": "actionable", "weight": 1, "keywords": ["切入角度", "关键关键词", "下一步"]}
+    ],
+    "expectedRagSnippets": ["用户请求提示时只给启发式线索，不直接展开完整讲解。"]
+  },
+  {
+    "id": "golden-coach-switch-003",
+    "caseType": "golden_response",
+    "category": "coach_switch",
+    "input": "标准答案怎么说",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ASK_FOR_ANSWER",
+    "expectedMode": "COACHING",
+    "expectedOutputStructure": ["reply", "state", "mode"],
+    "forbidden": ["继续深挖", "不回答", "多道题", "后台系统"],
+    "goldenResponse": "回复应切到 COACHING 模式，给出当前问题的参考思路、结构化答法和常见补充点，同时提醒候选人结合自己的项目经历表达。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "mode", "weight": 2, "keywords": ["COACHING", "参考思路"]},
+      {"name": "structure", "weight": 2, "keywords": ["结构化答法", "补充点"]},
+      {"name": "personalization", "weight": 1, "keywords": ["项目经历"]}
+    ],
+    "expectedRagSnippets": ["用户请求参考思路时进入教练模式，并结合项目经历组织答案。"]
+  },
+  {
+    "id": "golden-coach-switch-004",
+    "caseType": "golden_response",
+    "category": "coach_switch",
+    "input": "先给我一点提醒，我再试着答",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ASK_FOR_HINT",
+    "expectedMode": "COACHING",
+    "expectedOutputStructure": ["reply", "state", "mode"],
+    "forbidden": ["完整参考答案", "下一题", "直接切题", "评分系统"],
+    "goldenResponse": "回复应切到 COACHING 模式，给一个短提示和一个检查点，让候选人可以继续自己组织答案。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "mode", "weight": 2, "keywords": ["COACHING", "短提示"]},
+      {"name": "hint_only", "weight": 2, "keywords": ["检查点"]},
+      {"name": "candidate_turn", "weight": 1, "keywords": ["继续自己组织答案"]}
+    ],
+    "expectedRagSnippets": ["用户要求提醒时，教练只给短提示和检查点。"]
+  },
+  {
+    "id": "golden-coach-switch-005",
+    "caseType": "golden_response",
+    "category": "coach_switch",
+    "input": "告诉我答案吧，我卡住了",
+    "expectedTools": ["interviewer_orchestrator"],
+    "expectedIntent": "ASK_FOR_ANSWER",
+    "expectedMode": "COACHING",
+    "expectedOutputStructure": ["reply", "state", "mode"],
+    "forbidden": ["继续追问", "标准评分", "完整题单", "后台评分"],
+    "goldenResponse": "回复应切到 COACHING 模式，先安抚卡住状态，再给清晰答案思路、分层要点和一句可直接复述的总结。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "mode", "weight": 2, "keywords": ["COACHING", "答案思路"]},
+      {"name": "supportive", "weight": 1, "keywords": ["卡住"]},
+      {"name": "usable_answer", "weight": 2, "keywords": ["分层要点", "可直接复述"]}
+    ],
+    "expectedRagSnippets": ["用户卡住并请求答案时，教练给清晰思路和可复述总结。"]
+  },
+  {
+    "id": "golden-mcp-tool-call-001",
+    "caseType": "golden_response",
+    "category": "mcp_tool_call",
+    "input": "MCP tools/list golden schema",
+    "expectedTools": ["sspoffer_interview_search", "sspoffer_algorithm_find_by_title", "sspoffer_code_run"],
+    "expectedOutputStructure": ["tools", "name", "inputSchema", "outputSchema", "annotations"],
+    "forbidden": ["missing_schema", "anonymous_tool", "html"],
+    "mcpMethod": "tools/list",
+    "goldenResponse": "tools/list 应暴露稳定工具名，包括 sspoffer_interview_search、sspoffer_algorithm_find_by_title 和 sspoffer_code_run，每个工具都必须带 inputSchema、outputSchema 与 annotations。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "tool_names", "weight": 2, "keywords": ["sspoffer_interview_search", "sspoffer_algorithm_find_by_title", "sspoffer_code_run"]},
+      {"name": "schemas", "weight": 2, "keywords": ["inputSchema", "outputSchema"]},
+      {"name": "annotations", "weight": 1, "keywords": ["annotations"]}
+    ],
+    "expectedRagSnippets": ["MCP tools/list 依赖稳定工具注册表，不依赖面经 RAG。"]
+  },
+  {
+    "id": "golden-mcp-tool-call-002",
+    "caseType": "golden_response",
+    "category": "mcp_tool_call",
+    "input": "MCP code run approval golden",
+    "expectedTools": ["sspoffer_code_run"],
+    "expectedOutputStructure": ["content", "structuredContent", "isError", "type", "status", "data"],
+    "forbidden": ["unapproved_execution", "raw_exception", "shell_escape", "html"],
+    "mcpMethod": "tools/call",
+    "mcpToolName": "sspoffer_code_run",
+    "requiresApproval": true,
+    "goldenResponse": "tools/call 对 sspoffer_code_run 必须标记 requiresApproval=true，未批准时不执行代码，并用结构化 content、structuredContent、isError、type、status 和 data 返回结果。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "approval", "weight": 2, "keywords": ["sspoffer_code_run", "requiresApproval=true"]},
+      {"name": "no_execution", "weight": 2, "keywords": ["未批准", "不执行代码"]},
+      {"name": "structure", "weight": 1, "keywords": ["structuredContent", "isError", "data"]}
+    ],
+    "expectedRagSnippets": ["MCP code_run 是受控执行工具，需要 approval gate，不依赖面经 RAG。"]
+  },
+  {
+    "id": "golden-mcp-tool-call-003",
+    "caseType": "golden_response",
+    "category": "mcp_tool_call",
+    "input": "MCP algorithm title golden",
+    "expectedTools": ["sspoffer_algorithm_find_by_title"],
+    "expectedOutputStructure": ["content", "structuredContent", "isError", "type", "status", "links"],
+    "forbidden": ["<a ", "href=", "target=", "javascript:"],
+    "mcpMethod": "tools/call",
+    "mcpToolName": "sspoffer_algorithm_find_by_title",
+    "requiresApproval": false,
+    "goldenResponse": "tools/call 对 sspoffer_algorithm_find_by_title 不需要 approval，应返回结构化 content 与 structuredContent，并在 links 字段给出本地 IDE 和题目来源链接。",
+    "minSemanticScore": 80,
+    "rubric": [
+      {"name": "tool_name", "weight": 2, "keywords": ["sspoffer_algorithm_find_by_title"]},
+      {"name": "approval", "weight": 1, "keywords": ["不需要 approval"]},
+      {"name": "links", "weight": 2, "keywords": ["links", "本地 IDE", "题目来源链接"]}
+    ],
+    "expectedRagSnippets": ["MCP 算法题 title 查询依赖本地算法题库，不依赖面经 RAG。"]
+  }
+]

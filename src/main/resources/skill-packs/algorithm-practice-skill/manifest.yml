@@ -1,0 +1,18 @@
+name: algorithm-practice-skill
+version: 1.0.0
+description: Route algorithm practice, title lookup, question detail, and IDE-link requests to local algorithm tools.
+examples:
+  - 给我一道中等难度算法题
+  - 查一下反转链表并给我练习链接
+toolScopes:
+  - algorithm
+permissions:
+  - algorithm.questions.read
+  - algorithm.links.read
+forbidden:
+  - 未明确题目 ID 时按 ID 查询
+  - 自行拼接或改写题目链接
+  - 把查询请求误当成代码执行请求
+evalCases:
+  - "agent-evals/regression-cases.json#algorithm-link-*"
+  - "agent-evals/regression-cases.json#golden-algorithm-link-*"

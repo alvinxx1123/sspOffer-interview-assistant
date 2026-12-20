@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import './Resumes.css'
 
@@ -28,6 +29,7 @@ function formatDate(d) {
 }
 
 export default function Resumes() {
+  const navigate = useNavigate()
   const [resumes, setResumes] = useState([])
   const [applications, setApplications] = useState([])
   const [uploading, setUploading] = useState(false)
@@ -38,6 +40,9 @@ export default function Resumes() {
     return d.toISOString().slice(0, 10)
   })
   const [appStatus, setAppStatus] = useState('已投递')
+  const [appDepartment, setAppDepartment] = useState('')
+  const [appPosition, setAppPosition] = useState('')
+  const [appResumeId, setAppResumeId] = useState('')
   const [appNotes, setAppNotes] = useState('')
   const [editingId, setEditingId] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -121,6 +126,9 @@ export default function Resumes() {
           company: appCompany.trim(),
           appliedAt: appDate,
           status: appStatus,
+          department: appDepartment.trim(),
+          position: appPosition.trim(),
+          resumeId: appResumeId || null,
           notes: appNotes.trim(),
         })
         setEditingId(null)
@@ -129,6 +137,9 @@ export default function Resumes() {
           company: appCompany.trim(),
           appliedAt: appDate,
           status: appStatus,
+          department: appDepartment.trim(),
+          position: appPosition.trim(),
+          resumeId: appResumeId || null,
           notes: appNotes.trim(),
         })
       }
@@ -136,6 +147,9 @@ export default function Resumes() {
       setAppCompany('')
       setAppDate(new Date().toISOString().slice(0, 10))
       setAppStatus('已投递')
+      setAppDepartment('')
+      setAppPosition('')
+      setAppResumeId('')
       setAppNotes('')
     } catch (e) {
       console.error(e)
@@ -150,6 +164,9 @@ export default function Resumes() {
     setAppCompany(a.company)
     setAppDate(a.appliedAt ? a.appliedAt.slice(0, 10) : new Date().toISOString().slice(0, 10))
     setAppStatus(a.status || '已投递')
+    setAppDepartment(a.department || '')
+    setAppPosition(a.position || '')
+    setAppResumeId(a.resumeId != null ? String(a.resumeId) : '')
     setAppNotes(a.notes || '')
   }
 
@@ -158,6 +175,9 @@ export default function Resumes() {
     setAppCompany('')
     setAppDate(new Date().toISOString().slice(0, 10))
     setAppStatus('已投递')
+    setAppDepartment('')
+    setAppPosition('')
+    setAppResumeId('')
     setAppNotes('')
   }
 
@@ -234,6 +254,33 @@ export default function Resumes() {
             </div>
           </div>
           <div className="form-row">
+            <div className="form-group">
+              <label>部门（选填）</label>
+              <input
+                value={appDepartment}
+                onChange={(e) => setAppDepartment(e.target.value)}
+                placeholder="如：WXG、基础架构"
+              />
+            </div>
+            <div className="form-group">
+              <label>岗位（选填）</label>
+              <input
+                value={appPosition}
+                onChange={(e) => setAppPosition(e.target.value)}
+                placeholder="如：后端开发"
+              />
+            </div>
+            <div className="form-group">
+              <label>使用简历（选填）</label>
+              <select value={appResumeId} onChange={(e) => setAppResumeId(e.target.value)}>
+                <option value="">不关联</option>
+                {resumes.map((r) => (
+                  <option key={r.id} value={r.id}>{r.fileName || r.name || `简历 ${r.id}`}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="form-row">
             <div className="form-group form-group-flex">
               <label>备注（选填）</label>
               <input
@@ -260,9 +307,20 @@ export default function Resumes() {
             <div key={a.id} className={`app-card ${editingId === a.id ? 'editing' : ''}`}>
               <div className="app-info">
                 <span className="app-company">{a.company}</span>
-                <span className="app-meta">{formatDate(a.appliedAt)} · {a.status}{a.notes ? ` · ${a.notes}` : ''}</span>
+                <span className="app-meta">
+                  {formatDate(a.appliedAt)} · {[a.department, a.position].filter(Boolean).join(' / ') || '岗位未填写'} · {a.status}
+                  {a.resumeId != null ? ` · 简历 #${a.resumeId}` : ''}
+                  {a.notes ? ` · ${a.notes}` : ''}
+                </span>
               </div>
               <div className="card-actions">
+                <button
+                  type="button"
+                  className="btn-primary btn-sm"
+                  onClick={() => navigate(`/ai-interview?applicationId=${a.id}`)}
+                >
+                  开始准备
+                </button>
                 <button type="button" className="btn-secondary btn-sm" onClick={() => editApplication(a)}>编辑</button>
                 <button type="button" className="btn-small" onClick={() => deleteApplication(a.id)}>删除</button>
               </div>

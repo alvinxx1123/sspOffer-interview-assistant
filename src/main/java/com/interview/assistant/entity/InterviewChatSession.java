@@ -56,6 +56,25 @@ public class InterviewChatSession {
     @JsonView(Views.Detail.class)
     private String reportSummary; // 人类可读总结
 
+    @Column(length = 20)
+    @JsonView(Views.List.class)
+    private String reportStatus; // PENDING / GENERATING / COMPLETED / FAILED / INSUFFICIENT
+
+    @Column(length = 500)
+    @JsonView(Views.Detail.class)
+    private String reportError;
+
+    @Column(columnDefinition = "TEXT")
+    @JsonView(Views.Detail.class)
+    private String planJson; // 结构化面试计划 JSON
+
+    @JsonView(Views.Detail.class)
+    private Integer currentQuestionOrder;
+
+    @Column(columnDefinition = "TEXT")
+    @JsonView(Views.Detail.class)
+    private String stateJson; // 面试运行态 JSON
+
     @OneToMany(mappedBy = "session", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder ASC, id ASC")
     @JsonView(Views.Detail.class)
@@ -91,6 +110,16 @@ public class InterviewChatSession {
     public void setReportJson(String reportJson) { this.reportJson = reportJson; }
     public String getReportSummary() { return reportSummary; }
     public void setReportSummary(String reportSummary) { this.reportSummary = reportSummary; }
+    public String getReportStatus() { return reportStatus; }
+    public void setReportStatus(String reportStatus) { this.reportStatus = reportStatus; }
+    public String getReportError() { return reportError; }
+    public void setReportError(String reportError) { this.reportError = reportError; }
+    public String getPlanJson() { return planJson; }
+    public void setPlanJson(String planJson) { this.planJson = planJson; }
+    public Integer getCurrentQuestionOrder() { return currentQuestionOrder; }
+    public void setCurrentQuestionOrder(Integer currentQuestionOrder) { this.currentQuestionOrder = currentQuestionOrder; }
+    public String getStateJson() { return stateJson; }
+    public void setStateJson(String stateJson) { this.stateJson = stateJson; }
 
     public List<InterviewChatMessage> getMessages() { return messages; }
     public void setMessages(List<InterviewChatMessage> messages) { this.messages = messages; }

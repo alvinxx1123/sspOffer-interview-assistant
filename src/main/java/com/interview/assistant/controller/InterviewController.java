@@ -7,10 +7,18 @@ import com.interview.assistant.service.InterviewAgentWithToolsService;
 import com.interview.assistant.service.InterviewChatService;
 import com.interview.assistant.service.ImageParseService;
 import com.interview.assistant.service.InterviewCoachingService;
+import com.interview.assistant.service.InterviewCoachAgentService;
+import com.interview.assistant.service.InterviewScoringAgentService;
+import com.interview.assistant.service.ExperienceTextParseService;
+import com.interview.assistant.service.ExperienceQuestionService;
+import com.interview.assistant.model.AgentRuntimeOptions;
+import com.interview.assistant.model.AgentRunState;
+import com.interview.assistant.model.AgentStep;
+import com.interview.assistant.model.InterviewState;
+import com.interview.assistant.model.StructuredAssistantReply;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.List;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.json.MappingJacksonValue;
@@ -36,17 +44,61 @@ public class InterviewController {
     private final InterviewChatService interviewChatService;
     private final ImageParseService imageParseService;
     private final InterviewCoachingService coachingService;
+    private final InterviewCoachAgentService coachAgentService;
+    private final InterviewScoringAgentService scoringAgentService;
+    private final ExperienceTextParseService experienceTextParseService;
+    private final ExperienceQuestionService experienceQuestionService;
 
     public InterviewController(InterviewDataService interviewDataService, InterviewAgentService agentService,
                               InterviewAgentWithToolsService agentWithToolsService,
                               InterviewChatService interviewChatService, ImageParseService imageParseService,
-                              InterviewCoachingService coachingService) {
+                              InterviewCoachingService coachingService,
+                              InterviewCoachAgentService coachAgentService,
+                              InterviewScoringAgentService scoringAgentService,
+                              ExperienceTextParseService experienceTextParseService,
+                              ExperienceQuestionService experienceQuestionService) {
         this.interviewDataService = interviewDataService;
         this.agentService = agentService;
         this.agentWithToolsService = agentWithToolsService;
         this.interviewChatService = interviewChatService;
         this.imageParseService = imageParseService;
         this.coachingService = coachingService;
+        this.coachAgentService = coachAgentService;
+        this.scoringAgentService = scoringAgentService;
+        this.experienceTextParseService = experienceTextParseService;
+        this.experienceQuestionService = experienceQuestionService;
+    }
+
+    /** 文本面经解析：粘贴原文后提取结构化字段。模型不可用时仍返回规则解析结果。 */
+    @PostMapping("/parse-text")
+    public ResponseEntity<?> parseExperienceText(@RequestBody Map<String, String> request) {
+        String text = request != null ? request.get("text") : null;
+        if (text == null || text.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "text 不能为空"));
+        }
+        try {
+            return ResponseEntity.ok(experienceTextParseService.parse(text));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            log.error("parseExperienceText failed", e);
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage() != null ? e.getMessage() : "文本解析失败"));
+        }
+    }
+
+    /** 一篇面经拆出的题目，供编辑、统计和直接练习。 */
+    @GetMapping("/experiences/{id}/questions")
+    public ResponseEntity<?> experienceQuestions(@PathVariable Long id) {
+        if (interviewDataService.getById(id) == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok(experienceQuestionService.list(id));
+    }
+
+    /** 直接使用某篇面经练习，不再等待向量索引，也不重新按公司模糊召回。 */
+    @GetMapping("/experiences/{id}/practice")
+    public ResponseEntity<?> experiencePractice(@PathVariable Long id) {
+        Map<String, Object> payload = experienceQuestionService.buildPracticePayload(id);
+        if (payload == null || payload.isEmpty()) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok(payload);
     }
 
     /** 图片解析：上传面经截图，大模型提取结构化内容 */
@@ -86,8 +138,9 @@ public class InterviewController {
         String company = request != null ? request.get("company") : null;
         String department = request != null ? request.getOrDefault("department", "") : "";
         String resume = request != null ? request.getOrDefault("resume", "") : "";
+        String position = request != null ? request.getOrDefault("position", "") : "";
         try {
-            String result = agentService.generateInterviewQuestions(company, department, resume);
+            String result = agentService.generateInterviewQuestions(company, department, position, resume);
             return ResponseEntity.ok(result);
         } catch (Exception e) {
             log.error("generateQuestions failed", e);
@@ -101,12 +154,13 @@ public class InterviewController {
         String company = request != null ? request.get("company") : null;
         String department = request != null ? request.getOrDefault("department", "") : "";
         String resume = request != null ? request.getOrDefault("resume", "") : "";
+        String position = request != null ? request.getOrDefault("position", "") : "";
         SseEmitter emitter = new SseEmitter(120_000L);
         ExecutorService executor = Executors.newSingleThreadExecutor();
         executor.execute(() -> {
             try {
                 String result = agentService.generateInterviewQuestionsStreaming(
-                        company, department, resume,
+                        company, department, position, resume,
                         new InterviewAgentService.QuestionStreamCallbacks(
                                 step -> {
                                     try {
@@ -166,7 +220,7 @@ public class InterviewController {
         String department = request != null ? request.getOrDefault("department", "") : "";
         if (question.isBlank()) return ResponseEntity.badRequest().body(Map.of("error", "question 不能为空"));
         try {
-            String ans = coachingService.answerQuestion(question, resume, company, department);
+            String ans = coachAgentService.answerQuestion(question, resume, company, department);
             return ResponseEntity.ok(Map.of("answer", ans));
         } catch (Exception e) {
             log.error("coachAnswer failed", e);
@@ -182,7 +236,7 @@ public class InterviewController {
         String department = request != null ? request.getOrDefault("department", "") : "";
         if (question.isBlank() || answer.isBlank()) return ResponseEntity.badRequest().body(Map.of("error", "question 和 answer 不能为空"));
         try {
-            String res = coachingService.generateFollowups(question, answer, company, department);
+            String res = coachAgentService.generateFollowups(question, answer, company, department);
             return ResponseEntity.ok(Map.of("followups", res));
         } catch (Exception e) {
             log.error("coachFollowups failed", e);
@@ -199,7 +253,7 @@ public class InterviewController {
         String department = request != null ? request.getOrDefault("department", "") : "";
         if (question.isBlank() || answer.isBlank()) return ResponseEntity.badRequest().body(Map.of("error", "question 和 answer 不能为空"));
         try {
-            var eval = coachingService.evaluateAnswer(question, answer, resume, company, department);
+            var eval = scoringAgentService.evaluateAnswer(question, answer, resume, company, department);
             return ResponseEntity.ok(eval);
         } catch (Exception e) {
             log.error("coachEvaluate failed", e);
@@ -264,8 +318,8 @@ public class InterviewController {
             return ResponseEntity.badRequest().body(Map.of("error", "message 不能为空"));
         }
         try {
-            String reply = agentWithToolsService.chat(message);
-            return ResponseEntity.ok(Map.of("reply", reply));
+            StructuredAssistantReply reply = agentWithToolsService.chat(message);
+            return ResponseEntity.ok(reply);
         } catch (Exception e) {
             log.error("chatWithTools failed", e);
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage() != null ? e.getMessage() : "对话失败"));
@@ -281,16 +335,63 @@ public class InterviewController {
         String resume = request != null ? request.getOrDefault("resume", "") : "";
         String company = request != null ? request.getOrDefault("company", "") : "";
         String department = request != null ? request.getOrDefault("department", "") : "";
+        String turnId = request != null ? request.get("turnId") : null;
         if (sessionId == null || sessionId.isBlank() || userMessage == null || userMessage.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "sessionId 和 userMessage 不能为空"));
         }
         try {
-            String result = interviewChatService.chat(sessionId, userMessage, questions, resume, company, department);
-            return ResponseEntity.ok(Map.of("reply", InterviewAgentWithToolsService.finalFormatting(result)));
+            var result = interviewChatService.chatWithRuntime(
+                    turnId,
+                    sessionId,
+                    userMessage,
+                    questions,
+                    resume,
+                    company,
+                    department,
+                    runtimeOptions(request)
+            );
+            return ResponseEntity.ok(runtimeResponse(result));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
             log.error("chatSession failed", e);
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage() != null ? e.getMessage() : "对话失败"));
         }
+    }
+
+    /** 恢复暂停或等待人工审批的 agent run。approved=true 表示审批通过。 */
+    @PostMapping("/chat-session/resume")
+    public ResponseEntity<?> resumeChatSession(@RequestBody Map<String, String> request) {
+        String traceId = request != null ? request.get("traceId") : null;
+        boolean approved = request != null && Boolean.parseBoolean(request.getOrDefault("approved", "false"));
+        if (traceId == null || traceId.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "traceId 不能为空"));
+        }
+        try {
+            var result = interviewChatService.resumeRuntime(traceId, approved);
+            return ResponseEntity.ok(runtimeResponse(result));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            log.error("resumeChatSession failed", e);
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage() != null ? e.getMessage() : "恢复失败"));
+        }
+    }
+
+    /** 显式 agent runtime 状态图。 */
+    @GetMapping("/chat-session/runtime/graph")
+    public ResponseEntity<?> chatSessionRuntimeGraph() {
+        return ResponseEntity.ok(interviewChatService.stateGraph());
+    }
+
+    /** 查询暂停或等待审批中的 agent run。 */
+    @GetMapping("/chat-session/runtime/{traceId}")
+    public ResponseEntity<?> chatSessionRuntimeState(@PathVariable String traceId) {
+        AgentRunState state = interviewChatService.pendingRunState(traceId);
+        if (state == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(state);
     }
 
     /** 结束当前会话，保存到历史（无消息时也会创建会话记录） */
@@ -368,5 +469,46 @@ public class InterviewController {
         MappingJacksonValue wrapper = new MappingJacksonValue(s);
         wrapper.setSerializationView(InterviewChatSession.Views.Detail.class);
         return ResponseEntity.ok(wrapper);
+    }
+
+    private AgentRuntimeOptions runtimeOptions(Map<String, String> request) {
+        AgentRuntimeOptions options = AgentRuntimeOptions.none();
+        if (request == null) {
+            return options;
+        }
+        options.setPauseBeforeStep(parseAgentStep(request.get("pauseBeforeStep")));
+        String approvalStep = request.getOrDefault("approvalBeforeStep", request.get("approvalRequiredBeforeStep"));
+        options.setApprovalRequiredBeforeStep(parseAgentStep(approvalStep));
+        options.setApprovalReason(request.get("approvalReason"));
+        return options;
+    }
+
+    private AgentStep parseAgentStep(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return AgentStep.valueOf(value.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("未知 agent step: " + value);
+        }
+    }
+
+    private Map<String, Object> runtimeResponse(InterviewChatService.ChatRuntimeResult result) {
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("reply", result.reply() != null ? result.reply() : "");
+        out.put("runState", result.runState());
+        InterviewState state = result.state();
+        out.put("mode", state != null && state.getMode() != null ? state.getMode().name() : null);
+        out.put("ended", state != null && state.getMode() == InterviewState.Mode.ENDED);
+        AgentRunState runState = result.runState();
+        if (runState != null) {
+            out.put("traceId", runState.getTraceId());
+            out.put("status", runState.getStatus());
+            out.put("currentStep", runState.getCurrentStep());
+            out.put("resumeStep", runState.getResumeStep());
+            out.put("pendingApprovalId", runState.getPendingApprovalId());
+        }
+        return out;
     }
 }
