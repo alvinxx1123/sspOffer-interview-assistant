@@ -40,12 +40,24 @@ class ExperienceQuestionServiceTest {
                         store.removeIf(item -> item.getExperienceId().equals(args[0]));
                         yield null;
                     }
+                    case "deleteByExperienceIdAndManualFalse" -> {
+                        store.removeIf(item -> item.getExperienceId().equals(args[0]) && !item.isManual());
+                        yield null;
+                    }
                     case "flush" -> null;
                     case "saveAll" -> {
                         for (Object item : (Iterable<?>) args[0]) {
                             ExperienceQuestion question = (ExperienceQuestion) item;
-                            question.setId((long) store.size() + 1);
-                            store.add(question);
+                            if (question.getId() == null) {
+                                question.setId((long) store.size() + 1);
+                                store.add(question);
+                            } else {
+                                int index = -1;
+                                for (int i = 0; i < store.size(); i++) {
+                                    if (store.get(i).getId().equals(question.getId())) { index = i; break; }
+                                }
+                                if (index >= 0) store.set(index, question); else store.add(question);
+                            }
                         }
                         yield args[0];
                     }
@@ -93,12 +105,24 @@ class ExperienceQuestionServiceTest {
                         store.removeIf(item -> item.getExperienceId().equals(args[0]));
                         yield null;
                     }
+                    case "deleteByExperienceIdAndManualFalse" -> {
+                        store.removeIf(item -> item.getExperienceId().equals(args[0]) && !item.isManual());
+                        yield null;
+                    }
                     case "flush" -> null;
                     case "saveAll" -> {
                         for (Object item : (Iterable<?>) args[0]) {
                             ExperienceQuestion question = (ExperienceQuestion) item;
-                            question.setId((long) store.size() + 1);
-                            store.add(question);
+                            if (question.getId() == null) {
+                                question.setId((long) store.size() + 1);
+                                store.add(question);
+                            } else {
+                                int index = -1;
+                                for (int i = 0; i < store.size(); i++) {
+                                    if (store.get(i).getId().equals(question.getId())) { index = i; break; }
+                                }
+                                if (index >= 0) store.set(index, question); else store.add(question);
+                            }
                         }
                         yield args[0];
                     }
@@ -120,6 +144,100 @@ class ExperienceQuestionServiceTest {
         assertEquals(2, questions.size());
         assertEquals("Redis 如何保证缓存一致性？", questions.get(0).getQuestion());
         assertEquals("其他", questions.get(0).getCategory());
+    }
+
+    @Test
+    void manualEditShouldSurviveLegacySyncAndDeletionShouldNotResurrect() {
+        Fixture fixture = new Fixture();
+        InterviewExperience exp = new InterviewExperience();
+        exp.setId(3L);
+        exp.setCompany("字节跳动");
+        exp.setBaguQuestions("Q1\nQ2");
+        fixture.experiences.put(3L, exp);
+        fixture.service.syncForExperience(exp);
+
+        ExperienceQuestion first = fixture.service.list(3L).get(0);
+        fixture.service.update(first.getId(), "八股", "Q1 修改版", "新答案", "");
+        fixture.service.syncForExperience(exp);
+        List<ExperienceQuestion> afterSync = fixture.service.list(3L);
+        assertEquals(2, afterSync.size());
+        assertTrue(afterSync.stream().anyMatch(item -> "Q1 修改版".equals(item.getQuestion())));
+        assertTrue(afterSync.stream().noneMatch(item -> "Q1".equals(item.getQuestion())));
+
+        ExperienceQuestion edited = afterSync.stream()
+                .filter(item -> "Q1 修改版".equals(item.getQuestion())).findFirst().orElseThrow();
+        fixture.service.delete(edited.getId());
+        List<ExperienceQuestion> afterDelete = fixture.service.list(3L);
+        assertEquals(1, afterDelete.size());
+        assertTrue(afterDelete.stream().noneMatch(item -> "Q1 修改版".equals(item.getQuestion())));
+
+        Map<String, Object> single = fixture.service.buildPracticePayload(3L, afterDelete.get(0).getId());
+        assertEquals(1, ((List<?>) single.get("questions")).size());
+        assertEquals(1, String.valueOf(single.get("questionText")).split("\\R").length);
+
+        fixture.service.create(3L, "项目", "新增项目题", "答案", "");
+        assertEquals(2, fixture.service.list(3L).size());
+    }
+
+    private static class Fixture {
+        private final Map<Long, InterviewExperience> experiences = new LinkedHashMap<>();
+        private final List<ExperienceQuestion> store = new ArrayList<>();
+        private final ExperienceQuestionService service;
+
+        private Fixture() {
+            ExperienceQuestionRepository questionRepository = proxy(ExperienceQuestionRepository.class,
+                    (p, method, args) -> switch (method.getName()) {
+                        case "deleteByExperienceId" -> {
+                            store.removeIf(item -> item.getExperienceId().equals(args[0]));
+                            yield null;
+                        }
+                        case "deleteByExperienceIdAndManualFalse" -> {
+                            store.removeIf(item -> item.getExperienceId().equals(args[0]) && !item.isManual());
+                            yield null;
+                        }
+                        case "flush" -> null;
+                        case "saveAll" -> {
+                            for (Object item : (Iterable<?>) args[0]) upsert((ExperienceQuestion) item);
+                            yield args[0];
+                        }
+                        case "save" -> upsert((ExperienceQuestion) args[0]);
+                        case "findById" -> store.stream().filter(item -> item.getId().equals(args[0])).findFirst();
+                        case "delete" -> {
+                            store.remove((ExperienceQuestion) args[0]);
+                            yield null;
+                        }
+                        case "findByExperienceIdOrderByOrderIndexAscIdAsc" -> store.stream()
+                                .filter(item -> item.getExperienceId().equals(args[0]))
+                                .sorted(java.util.Comparator.comparingInt(ExperienceQuestion::getOrderIndex))
+                                .toList();
+                        default -> defaultValue(method.getReturnType());
+                    });
+            InterviewExperienceRepository experienceRepository = proxy(InterviewExperienceRepository.class,
+                    (p, method, args) -> switch (method.getName()) {
+                        case "findById" -> Optional.ofNullable(experiences.get(args[0]));
+                        case "save" -> {
+                            InterviewExperience experience = (InterviewExperience) args[0];
+                            experiences.put(experience.getId(), experience);
+                            yield experience;
+                        }
+                        default -> defaultValue(method.getReturnType());
+                    });
+            service = new ExperienceQuestionService(questionRepository, experienceRepository);
+        }
+
+        private ExperienceQuestion upsert(ExperienceQuestion question) {
+            if (question.getId() == null) {
+                question.setId((long) store.size() + 1);
+                store.add(question);
+            } else {
+                int index = -1;
+                for (int i = 0; i < store.size(); i++) {
+                    if (store.get(i).getId().equals(question.getId())) { index = i; break; }
+                }
+                if (index >= 0) store.set(index, question); else store.add(question);
+            }
+            return question;
+        }
     }
 
     private static Object defaultValue(Class<?> type) {

@@ -17,6 +17,10 @@ export default function InterviewSearch() {
   const [rawText, setRawText] = useState('')
   const [uploadMsg, setUploadMsg] = useState('')
   const [practiceExp, setPracticeExp] = useState(null)
+  const [expQuestions, setExpQuestions] = useState([])
+  const [questionDraft, setQuestionDraft] = useState({ category: '八股', question: '', answer: '', link: '' })
+  const [editingQuestionId, setEditingQuestionId] = useState(null)
+  const [questionMsg, setQuestionMsg] = useState('')
 
   const [form, setForm] = useState({
     source: '牛客',
@@ -66,6 +70,99 @@ export default function InterviewSearch() {
     }
     api.getDepartments(company).then(setDepartments).catch(console.error)
   }, [company])
+
+  const loadQuestions = async (experienceId) => {
+    if (!experienceId) {
+      setExpQuestions([])
+      return
+    }
+    try {
+      const list = await api.getExperienceQuestions(experienceId)
+      setExpQuestions(Array.isArray(list) ? list : [])
+    } catch (e) {
+      setExpQuestions([])
+      setQuestionMsg('题目加载失败: ' + (e?.message || ''))
+    }
+  }
+
+  const openExperience = (exp) => {
+    setSelectedExp(exp)
+    setEditingExp(null)
+    setEditingQuestionId(null)
+    setQuestionMsg('')
+    setQuestionDraft({ category: '八股', question: '', answer: '', link: '' })
+    loadQuestions(exp.id)
+  }
+
+  const closeExperience = () => {
+    setSelectedExp(null)
+    setEditingExp(null)
+    setExpQuestions([])
+    setEditingQuestionId(null)
+    setQuestionMsg('')
+  }
+
+  const resetQuestionDraft = () => {
+    setEditingQuestionId(null)
+    setQuestionDraft({ category: '八股', question: '', answer: '', link: '' })
+    setQuestionMsg('')
+  }
+
+  const editQuestion = (question) => {
+    setEditingQuestionId(question.id)
+    setQuestionDraft({
+      category: question.category || '其他',
+      question: question.question || '',
+      answer: question.answer || '',
+      link: question.link || '',
+    })
+    setQuestionMsg('')
+  }
+
+  const saveQuestion = async () => {
+    if (!selectedExp || !questionDraft.question.trim()) {
+      setQuestionMsg('题目不能为空')
+      return
+    }
+    try {
+      const payload = {
+        category: questionDraft.category,
+        question: questionDraft.question.trim(),
+        answer: questionDraft.answer || '',
+        link: questionDraft.link || '',
+      }
+      if (editingQuestionId) {
+        await api.updateExperienceQuestion(editingQuestionId, payload)
+      } else {
+        await api.createExperienceQuestion(selectedExp.id, payload)
+      }
+      resetQuestionDraft()
+      setQuestionMsg('题目已保存')
+      await loadQuestions(selectedExp.id)
+    } catch (e) {
+      setQuestionMsg('保存失败: ' + (e?.message || ''))
+    }
+  }
+
+  const removeQuestion = async (questionId) => {
+    if (!confirm('确定删除这道题吗？')) return
+    try {
+      await api.deleteExperienceQuestion(questionId)
+      await loadQuestions(selectedExp.id)
+      if (editingQuestionId === questionId) resetQuestionDraft()
+    } catch (e) {
+      setQuestionMsg('删除失败: ' + (e?.message || ''))
+    }
+  }
+
+  const toggleFavorite = async (questionId) => {
+    try {
+      await api.favoriteExperienceQuestion(questionId)
+      await loadQuestions(selectedExp.id)
+    } catch (e) {
+      setQuestionMsg('收藏操作失败: ' + (e?.message || ''))
+    }
+  }
 
   const addItem = (field) => {
     setForm(f => ({ ...f, [field]: [...(f[field] || []), ''] }))
@@ -265,6 +362,7 @@ export default function InterviewSearch() {
       if (updated) {
         setExperiences(prev => prev.map(e => e.id === updated.id ? updated : e))
         setSelectedExp(updated)
+        loadQuestions(updated.id)
       }
       setEditingExp(null)
       setUploadMsg('保存成功')
@@ -480,7 +578,7 @@ export default function InterviewSearch() {
             <article
               key={e.id}
               className="exp-card"
-              onClick={() => setSelectedExp(e)}
+              onClick={() => openExperience(e)}
             >
               <div className="exp-card-header">
                 <span className="exp-company">{e.company}</span>
@@ -519,9 +617,9 @@ export default function InterviewSearch() {
       </div>
 
       {selectedExp && (
-        <div className="exp-detail-overlay" onClick={() => { setSelectedExp(null); setEditingExp(null) }}>
+        <div className="exp-detail-overlay" onClick={closeExperience}>
           <div className="exp-detail-modal" onClick={e => e.stopPropagation()}>
-            <button className="exp-detail-close" onClick={() => { setSelectedExp(null); setEditingExp(null) }}>×</button>
+            <button className="exp-detail-close" onClick={closeExperience}>×</button>
             <header className="exp-detail-header">
               <h2>{selectedExp.company} {selectedExp.department ? `· ${selectedExp.department}` : ''}</h2>
               <p className="exp-meta">{selectedExp.position} · {selectedExp.type} · {selectedExp.source}</p>
@@ -533,6 +631,89 @@ export default function InterviewSearch() {
               )}
             </header>
             <div className="exp-detail-body">
+              <section className="exp-section question-workspace">
+                <h4>结构化题目（{expQuestions.length}）</h4>
+                <div className="question-toolbar">
+                  <button
+                    type="button"
+                    className="btn-primary btn-sm"
+                    onClick={() => navigate(`/ai-interview?experienceId=${selectedExp.id}`)}
+                    disabled={!expQuestions.length}
+                  >
+                    练习全部
+                  </button>
+                  <span className="question-msg">{questionMsg}</span>
+                </div>
+                {expQuestions.length === 0 ? (
+                  <p className="exp-section-content">暂未识别到题目，可以在下方手动添加。</p>
+                ) : (
+                  <ul className="question-list">
+                    {expQuestions.map((question) => (
+                      <li key={question.id} className="question-item">
+                        <div className="question-content">
+                          <span className="question-category">{question.category || '其他'}</span>
+                          <span className="question-text">{question.question}</span>
+                          {question.answer && <span className="question-answer">{question.answer}</span>}
+                        </div>
+                        <div className="question-actions">
+                          <button
+                            type="button"
+                            className="btn-primary btn-sm"
+                            onClick={() => navigate(`/ai-interview?experienceId=${selectedExp.id}&questionId=${question.id}`)}
+                          >
+                            练这题
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-secondary btn-sm"
+                            onClick={() => toggleFavorite(question.id)}
+                          >
+                            {question.favorite ? '已收藏' : '收藏'}
+                          </button>
+                          <button type="button" className="btn-secondary btn-sm" onClick={() => editQuestion(question)}>编辑</button>
+                          <button type="button" className="btn-small" onClick={() => removeQuestion(question.id)}>删除</button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="question-editor">
+                  <div className="question-editor-row">
+                    <select
+                      value={questionDraft.category}
+                      onChange={e => setQuestionDraft({ ...questionDraft, category: e.target.value })}
+                    >
+                      {['实习', '项目', '八股', '大模型', '算法', '其他'].map(category => (
+                        <option key={category} value={category}>{category}</option>
+                      ))}
+                    </select>
+                    <input
+                      value={questionDraft.question}
+                      onChange={e => setQuestionDraft({ ...questionDraft, question: e.target.value })}
+                      placeholder="题目"
+                    />
+                    <input
+                      value={questionDraft.link}
+                      onChange={e => setQuestionDraft({ ...questionDraft, link: e.target.value })}
+                      placeholder="原题链接（选填）"
+                    />
+                  </div>
+                  <textarea
+                    value={questionDraft.answer}
+                    onChange={e => setQuestionDraft({ ...questionDraft, answer: e.target.value })}
+                    rows={2}
+                    placeholder="答案或要点（选填）"
+                  />
+                  <div className="question-toolbar">
+                    <button type="button" className="btn-primary btn-sm" onClick={saveQuestion}>
+                      {editingQuestionId ? '保存修改' : '添加题目'}
+                    </button>
+                    {editingQuestionId && (
+                      <button type="button" className="btn-secondary btn-sm" onClick={resetQuestionDraft}>取消编辑</button>
+                    )}
+                  </div>
+                </div>
+              </section>
               {selectedExp.content && (
                 <section className="exp-section">
                   <h4>面经概要</h4>

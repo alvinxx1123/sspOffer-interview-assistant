@@ -93,12 +93,51 @@ public class InterviewController {
         return ResponseEntity.ok(experienceQuestionService.list(id));
     }
 
-    /** 直接使用某篇面经练习，不再等待向量索引，也不重新按公司模糊召回。 */
+    /** 直接使用某篇面经练习；传 questionId 时只练这一道题。 */
     @GetMapping("/experiences/{id}/practice")
-    public ResponseEntity<?> experiencePractice(@PathVariable Long id) {
-        Map<String, Object> payload = experienceQuestionService.buildPracticePayload(id);
+    public ResponseEntity<?> experiencePractice(@PathVariable Long id,
+                                                @RequestParam(required = false) Long questionId) {
+        Map<String, Object> payload = experienceQuestionService.buildPracticePayload(id, questionId);
         if (payload == null || payload.isEmpty()) return ResponseEntity.notFound().build();
+        if (questionId != null && String.valueOf(payload.getOrDefault("questionText", "")).isBlank()) {
+            return ResponseEntity.notFound().build();
+        }
         return ResponseEntity.ok(payload);
+    }
+
+    @PostMapping("/experiences/{id}/questions")
+    public ResponseEntity<?> createQuestion(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        try {
+            return ResponseEntity.ok(experienceQuestionService.create(id,
+                    body.get("category"), body.get("question"), body.get("answer"), body.get("link")));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/questions/{id}")
+    public ResponseEntity<?> updateQuestion(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        try {
+            return ResponseEntity.ok(experienceQuestionService.update(id,
+                    body.get("category"), body.get("question"), body.get("answer"), body.get("link")));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/questions/{id}")
+    public ResponseEntity<?> deleteQuestion(@PathVariable Long id) {
+        experienceQuestionService.delete(id);
+        return ResponseEntity.ok(Map.of("ok", true));
+    }
+
+    @PostMapping("/questions/{id}/favorite")
+    public ResponseEntity<?> favoriteQuestion(@PathVariable Long id) {
+        try {
+            return ResponseEntity.ok(experienceQuestionService.toggleFavorite(id));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
     /** 图片解析：上传面经截图，大模型提取结构化内容 */
@@ -139,8 +178,9 @@ public class InterviewController {
         String department = request != null ? request.getOrDefault("department", "") : "";
         String resume = request != null ? request.getOrDefault("resume", "") : "";
         String position = request != null ? request.getOrDefault("position", "") : "";
+        String stage = request != null ? request.getOrDefault("stage", "") : "";
         try {
-            String result = agentService.generateInterviewQuestions(company, department, position, resume);
+            String result = agentService.generateInterviewQuestions(company, department, position, stage, resume);
             return ResponseEntity.ok(result);
         } catch (Exception e) {
             log.error("generateQuestions failed", e);
@@ -155,12 +195,13 @@ public class InterviewController {
         String department = request != null ? request.getOrDefault("department", "") : "";
         String resume = request != null ? request.getOrDefault("resume", "") : "";
         String position = request != null ? request.getOrDefault("position", "") : "";
+        String stage = request != null ? request.getOrDefault("stage", "") : "";
         SseEmitter emitter = new SseEmitter(120_000L);
         ExecutorService executor = Executors.newSingleThreadExecutor();
         executor.execute(() -> {
             try {
                 String result = agentService.generateInterviewQuestionsStreaming(
-                        company, department, position, resume,
+                        company, department, position, stage, resume,
                         new InterviewAgentService.QuestionStreamCallbacks(
                                 step -> {
                                     try {
@@ -411,6 +452,26 @@ public class InterviewController {
         } catch (Exception e) {
             log.error("endChatSession failed", e);
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage() != null ? e.getMessage() : "结束失败"));
+        }
+    }
+
+    /** 重新生成失败或需要刷新的整场报告。 */
+    @PostMapping("/chat-session/report/retry")
+    public ResponseEntity<?> retryChatReport(@RequestBody Map<String, String> request) {
+        String sessionId = request != null ? request.get("sessionId") : null;
+        if (sessionId == null || sessionId.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "sessionId 不能为空"));
+        }
+        try {
+            interviewChatService.retrySessionReport(sessionId);
+            return ResponseEntity.ok(Map.of("ok", true));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(409).body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            log.error("retryChatReport failed", e);
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage() != null ? e.getMessage() : "重新生成失败"));
         }
     }
 

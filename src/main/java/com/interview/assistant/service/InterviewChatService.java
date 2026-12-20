@@ -298,6 +298,20 @@ public class InterviewChatService {
     }
 
     @Transactional
+    public void retrySessionReport(String sessionId) {
+        InterviewChatSession session = sessionRepository.findBySessionId(sessionId).orElse(null);
+        if (session == null) throw new IllegalArgumentException("会话不存在");
+        if (session.getEndedAt() == null) throw new IllegalArgumentException("面试尚未结束");
+        if (InterviewCoachingService.REPORT_GENERATING.equals(session.getReportStatus())) {
+            throw new IllegalStateException("报告正在生成中");
+        }
+        session.setReportStatus(InterviewCoachingService.REPORT_PENDING);
+        session.setReportError(null);
+        session.setReportSummary(null);
+        sessionRepository.save(session);
+        coachingService.generateSessionReportAsync(sessionId);
+    }
+
     public void deleteSession(String sessionId) {
         sessionRepository.findBySessionId(sessionId).ifPresent(s -> {
             sessions.remove(sessionId);

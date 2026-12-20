@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.time.LocalDateTime;
 import java.util.function.BiConsumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -118,6 +119,23 @@ class InterviewChatServiceTest {
         assertNotNull(stored);
         assertNotNull(stored.getEndedAt());
         assertEquals(InterviewCoachingService.REPORT_PENDING, stored.getReportStatus());
+        assertEquals(1, coachingService.reportCalls);
+    }
+
+    @Test
+    void retryReportShouldMoveFailedReportBackToPending() {
+        InterviewChatSession stored = new InterviewChatSession();
+        stored.setId(5L);
+        stored.setSessionId("s1");
+        stored.setEndedAt(LocalDateTime.now());
+        stored.setReportStatus(InterviewCoachingService.REPORT_FAILED);
+        stored.setReportError("synthetic failure");
+        sessions.put("s1", stored);
+
+        service.retrySessionReport("s1");
+
+        assertEquals(InterviewCoachingService.REPORT_PENDING, stored.getReportStatus());
+        assertEquals(null, stored.getReportError());
         assertEquals(1, coachingService.reportCalls);
     }
 

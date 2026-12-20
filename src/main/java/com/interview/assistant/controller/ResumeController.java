@@ -67,6 +67,7 @@ public class ResumeController {
             resume.setContent(content);
             resume.setFileData(fileData);
             resume.setContentType(contentType);
+            resume.setDefaultResume(resumeRepository.count() == 0);
             resume.setUpdatedAt(java.time.LocalDateTime.now());
             resume = resumeRepository.save(resume);
             resume.setFileData(null);
@@ -125,9 +126,34 @@ public class ResumeController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @PostMapping("/{id}/default")
+    public ResponseEntity<?> setDefault(@PathVariable Long id) {
+        UserResume target = resumeRepository.findById(id).orElse(null);
+        if (target == null) return ResponseEntity.notFound().build();
+        List<UserResume> all = resumeRepository.findAll();
+        for (UserResume resume : all) {
+            boolean selected = resume.getId().equals(id);
+            if (resume.isDefaultResume() != selected) {
+                resume.setDefaultResume(selected);
+                resumeRepository.save(resume);
+            }
+        }
+        target.setFileData(null);
+        return ResponseEntity.ok(target);
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
+        boolean wasDefault = resumeRepository.findById(id).map(UserResume::isDefaultResume).orElse(false);
         resumeRepository.deleteById(id);
+        if (wasDefault) {
+            List<UserResume> remaining = resumeRepository.findAll();
+            if (!remaining.isEmpty()) {
+                UserResume next = remaining.get(0);
+                next.setDefaultResume(true);
+                resumeRepository.save(next);
+            }
+        }
         return ResponseEntity.ok().build();
     }
 }

@@ -102,6 +102,15 @@ export default function Resumes() {
     }
   }
 
+  const setDefaultResume = async (id) => {
+    try {
+      await api.setDefaultResume(id)
+      loadResumes()
+    } catch (e) {
+      alert(e?.message || '设置默认简历失败')
+    }
+  }
+
   const removeResume = async (id) => {
     if (!confirm('确定删除？')) return
     try {
@@ -211,10 +220,16 @@ export default function Resumes() {
           {resumes.map((r) => (
             <div key={r.id} className="resume-card">
               <div className="resume-info">
-                <span className="resume-name">{r.fileName || r.name || '未命名简历'}</span>
+                <span className="resume-name">
+                  {r.fileName || r.name || '未命名简历'}
+                  {r.defaultResume && <span className="resume-default-tag">默认</span>}
+                </span>
                 <span className="resume-time">{formatTime(r.updatedAt)}</span>
               </div>
               <div className="card-actions">
+                {!r.defaultResume && (
+                  <button className="btn-secondary btn-sm" onClick={() => setDefaultResume(r.id)}>设为默认</button>
+                )}
                 <button className="btn-primary btn-sm" onClick={() => preview(r)} disabled={!hasFile(r)}>预览</button>
                 <button className="btn-secondary btn-sm" onClick={() => download(r)} disabled={!hasFile(r)}>下载</button>
                 <button className="btn-small" onClick={() => removeResume(r.id)}>删除</button>

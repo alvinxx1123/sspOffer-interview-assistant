@@ -43,7 +43,7 @@ public class InterviewAgentService {
             """;
 
     private static final String INTERVIEW_COACH_USER_PROMPT = """
-            目标: {{company}} / {{department}} / {{position}}
+            目标: {{company}} / {{department}} / {{position}} / {{stage}}
 
             【参考面经-实习】
             {{context_internship}}
@@ -96,7 +96,7 @@ public class InterviewAgentService {
         @SystemMessage(INTERVIEW_COACH_SYSTEM_PROMPT)
         @UserMessage(INTERVIEW_COACH_USER_PROMPT)
         String generateDeepQuestions(@V("company") String company, @V("department") String department,
-                                     @V("position") String position,
+                                     @V("position") String position, @V("stage") String stage,
                                      @V("context_internship") String context_internship, @V("context_project") String context_project,
                                      @V("context_bagu") String context_bagu, @V("context_llm") String context_llm,
                                      @V("context_algorithm") String context_algorithm, @V("resume") String resume,
@@ -110,13 +110,18 @@ public class InterviewAgentService {
     }
 
     public String generateInterviewQuestions(String company, String department, String resume) {
-        return generateInterviewQuestions(company, department, "", resume);
+        return generateInterviewQuestions(company, department, "", "", resume);
     }
 
     public String generateInterviewQuestions(String company, String department, String position, String resume) {
+        return generateInterviewQuestions(company, department, position, "", resume);
+    }
+
+    public String generateInterviewQuestions(String company, String department, String position, String stage, String resume) {
         String c = company != null && !company.trim().isEmpty() ? company.trim() : null;
         String d = department != null && !department.trim().isEmpty() ? department.trim() : null;
         String p = position != null && !position.trim().isEmpty() ? position.trim() : "后端";
+        String st = stage != null && !stage.trim().isEmpty() ? stage.trim() : "未指定";
         String resumeProfile = resumeGroundingCapability.buildCandidateProfile(resume);
         String resumeTerms = resumeGroundingCapability.buildSearchTerms(resume);
         String questionSkill = skillPackService.getPromptAddendum("resume-grounding-skill");
@@ -138,7 +143,7 @@ public class InterviewAgentService {
                 .chatMemory(MessageWindowChatMemory.withMaxMessages(10))
                 .build();
 
-        return coach.generateDeepQuestions(co, de, p, ctxInternship, ctxProject, ctxBagu, ctxLlm, ctxAlgo, resumeText, resumeProfile, questionSkill, overview);
+        return coach.generateDeepQuestions(co, de, p, st, ctxInternship, ctxProject, ctxBagu, ctxLlm, ctxAlgo, resumeText, resumeProfile, questionSkill, overview);
     }
 
     private static final String EMPTY_HINT = "暂无相关面经数据。请结合互联网公司常见技术面试知识：八股（Java、Spring、Redis、MySQL、网络、OS、分布式等）、大模型八股（Transformer、RAG、微调、Prompt 等）、项目深挖、系统设计，以及候选人简历生成针对性的深挖问题。";
@@ -165,14 +170,20 @@ public class InterviewAgentService {
     }
 
     public String generateInterviewQuestionsStreaming(String company, String department, String resume, QuestionStreamCallbacks callbacks) {
-        return generateInterviewQuestionsStreaming(company, department, "", resume, callbacks);
+        return generateInterviewQuestionsStreaming(company, department, "", "", resume, callbacks);
     }
 
     public String generateInterviewQuestionsStreaming(String company, String department, String position,
                                                      String resume, QuestionStreamCallbacks callbacks) {
+        return generateInterviewQuestionsStreaming(company, department, position, "", resume, callbacks);
+    }
+
+    public String generateInterviewQuestionsStreaming(String company, String department, String position,
+                                                     String stage, String resume, QuestionStreamCallbacks callbacks) {
         String c = company != null && !company.trim().isEmpty() ? company.trim() : null;
         String d = department != null && !department.trim().isEmpty() ? department.trim() : null;
         String p = position != null && !position.trim().isEmpty() ? position.trim() : "后端";
+        String st = stage != null && !stage.trim().isEmpty() ? stage.trim() : "未指定";
         emitStep(callbacks, "prepare", "in_progress", "初始化上下文", "正在整理目标公司、部门与简历信息。");
         String resumeProfile = resumeGroundingCapability.buildCandidateProfile(resume);
         String resumeTerms = resumeGroundingCapability.buildSearchTerms(resume);
@@ -198,7 +209,7 @@ public class InterviewAgentService {
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(dev.langchain4j.data.message.SystemMessage.from(INTERVIEW_COACH_SYSTEM_PROMPT));
         messages.add(dev.langchain4j.data.message.UserMessage.from(buildDeepQuestionUserPrompt(
-                co, de, p, ctxInternship, ctxProject, ctxBagu, ctxLlm, ctxAlgo, resumeText, resumeProfile, questionSkill, overview
+                co, de, p, st, ctxInternship, ctxProject, ctxBagu, ctxLlm, ctxAlgo, resumeText, resumeProfile, questionSkill, overview
         )));
 
         emitStep(callbacks, "generation", "in_progress", "流式生成题单", "题单正在生成中，下面会逐段展示最新内容。");
@@ -291,7 +302,7 @@ public class InterviewAgentService {
         return compactProfile + (compactTerms.isEmpty() ? "" : "；检索关键词：" + compactTerms);
     }
 
-    private String buildDeepQuestionUserPrompt(String company, String department, String position,
+    private String buildDeepQuestionUserPrompt(String company, String department, String position, String stage,
                                                String ctxInternship, String ctxProject, String ctxBagu,
                                                String ctxLlm, String ctxAlgo, String resume,
                                                String resumeProfile, String questionSkill, String overview) {
@@ -299,6 +310,7 @@ public class InterviewAgentService {
                 .replace("{{company}}", company)
                 .replace("{{department}}", department)
                 .replace("{{position}}", position)
+                .replace("{{stage}}", stage)
                 .replace("{{context_internship}}", ctxInternship)
                 .replace("{{context_project}}", ctxProject)
                 .replace("{{context_bagu}}", ctxBagu)

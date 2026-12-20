@@ -89,16 +89,30 @@ export const api = {
       body: JSON.stringify({ text }),
     }),
   getExperienceQuestions: (id) => request(`/interviews/experiences/${id}/questions`),
-  getExperiencePractice: (id) => request(`/interviews/experiences/${id}/practice`),
+  getExperiencePractice: (id, questionId) =>
+    request(`/interviews/experiences/${id}/practice${questionId ? `?questionId=${questionId}` : ''}`),
+  createExperienceQuestion: (experienceId, question) =>
+    request(`/interviews/experiences/${experienceId}/questions`, {
+      method: 'POST',
+      body: JSON.stringify(question),
+    }),
+  updateExperienceQuestion: (id, question) =>
+    request(`/interviews/questions/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(question),
+    }),
+  deleteExperienceQuestion: (id) => request(`/interviews/questions/${id}`, { method: 'DELETE' }),
+  favoriteExperienceQuestion: (id) =>
+    request(`/interviews/questions/${id}/favorite`, { method: 'POST' }),
 
-  generateQuestions: (company, department, resume, position = '') =>
+  generateQuestions: (company, department, resume, position = '', stage = '') =>
     request('/interviews/questions', {
       method: 'POST',
-      body: JSON.stringify({ company, department, position, resume }),
+      body: JSON.stringify({ company, department, position, stage, resume }),
     }),
   /** 深挖问题 SSE 流式：onStep(阶段对象/文案)、onDelta(增量文本)、onResult(完整文本)、onError(错误信息) */
-  generateQuestionsStream: async (company, department, resume, position, { onStep, onDelta, onResult, onError }) => {
-    const body = JSON.stringify({ company, department, position, resume })
+  generateQuestionsStream: async (company, department, resume, position, stage, { onStep, onDelta, onResult, onError }) => {
+    const body = JSON.stringify({ company, department, position, stage, resume })
     const opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }
     let res
     try {
@@ -176,6 +190,11 @@ export const api = {
         company: company || '',
         department: department || '',
       }),
+    }),
+  retrySessionReport: (sessionId) =>
+    request('/interviews/chat-session/report/retry', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId }),
     }),
   endChatSession: (sessionId, questions, resume, company, department) =>
     request('/interviews/chat-session/end', {
@@ -328,6 +347,7 @@ export const api = {
 
   getResumes: () => request('/resumes', {}, true),
   getResume: (id) => request(`/resumes/${id}`, {}, true),
+  setDefaultResume: (id) => request(`/resumes/${id}/default`, { method: 'POST' }),
   deleteResume: (id) =>
     request(`/resumes/${id}`, { method: 'DELETE' }),
 

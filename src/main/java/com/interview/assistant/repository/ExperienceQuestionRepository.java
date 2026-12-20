@@ -9,4 +9,6 @@ public interface ExperienceQuestionRepository extends JpaRepository<ExperienceQu
     List<ExperienceQuestion> findByExperienceIdOrderByOrderIndexAscIdAsc(Long experienceId);
 
     void deleteByExperienceId(Long experienceId);
+
+    void deleteByExperienceIdAndManualFalse(Long experienceId);
 }

@@ -15,6 +15,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 把面经字段拆成稳定的一道道题目，供直接练习和后续训练记录关联。
@@ -36,9 +37,89 @@ public class ExperienceQuestionService {
     @Transactional
     public void syncForExperience(InterviewExperience experience) {
         if (experience == null || experience.getId() == null) return;
-        questionRepository.deleteByExperienceId(experience.getId());
+        List<ExperienceQuestion> existing = questionRepository
+                .findByExperienceIdOrderByOrderIndexAscIdAsc(experience.getId());
+        List<ExperienceQuestion> manual = existing.stream().filter(ExperienceQuestion::isManual).toList();
+        Set<String> preservedKeys = manual.stream()
+                .flatMap(question -> {
+                    List<String> keys = new ArrayList<>();
+                    keys.add(questionKey(question));
+                    if (question.getOriginKey() != null && !question.getOriginKey().isBlank()) {
+                        keys.add(question.getOriginKey());
+                    }
+                    return keys.stream();
+                })
+                .collect(Collectors.toSet());
+        questionRepository.deleteByExperienceIdAndManualFalse(experience.getId());
         questionRepository.flush();
-        questionRepository.saveAll(buildQuestions(experience));
+
+        List<ExperienceQuestion> generated = buildQuestions(experience).stream()
+                .filter(question -> !preservedKeys.contains(questionKey(question)))
+                .toList();
+        questionRepository.saveAll(generated);
+        questionRepository.flush();
+
+        List<ExperienceQuestion> all = new ArrayList<>(
+                questionRepository.findByExperienceIdOrderByOrderIndexAscIdAsc(experience.getId()));
+        for (int i = 0; i < all.size(); i++) {
+            all.get(i).setOrderIndex(i);
+        }
+        questionRepository.saveAll(all);
+        if (!Boolean.TRUE.equals(experience.getQuestionsInitialized())) {
+            experience.setQuestionsInitialized(true);
+            experienceRepository.save(experience);
+        }
+    }
+
+    @Transactional
+    public ExperienceQuestion create(Long experienceId, String category, String question, String answer, String link) {
+        if (experienceId == null || experienceRepository.findById(experienceId).isEmpty()) {
+            throw new IllegalArgumentException("面经不存在");
+        }
+        String text = question != null ? question.trim() : "";
+        if (text.isBlank()) throw new IllegalArgumentException("题目不能为空");
+        ExperienceQuestion entity = new ExperienceQuestion();
+        entity.setExperienceId(experienceId);
+        entity.setCategory(category != null && !category.isBlank() ? category.trim() : "其他");
+        entity.setQuestion(text);
+        entity.setAnswer(answer != null && !answer.isBlank() ? answer.trim() : null);
+        entity.setLink(link != null && !link.isBlank() ? link.trim() : null);
+        entity.setOrderIndex(list(experienceId).size());
+        entity.setManual(true);
+        entity.setOriginKey(questionKey(entity));
+        return questionRepository.save(entity);
+    }
+
+    @Transactional
+    public ExperienceQuestion update(Long questionId, String category, String question, String answer, String link) {
+        ExperienceQuestion entity = questionRepository.findById(questionId)
+                .orElseThrow(() -> new IllegalArgumentException("题目不存在"));
+        if (entity.getOriginKey() == null || entity.getOriginKey().isBlank()) {
+            entity.setOriginKey(questionKey(entity));
+        }
+        if (question != null && !question.isBlank()) entity.setQuestion(question.trim());
+        if (category != null && !category.isBlank()) entity.setCategory(category.trim());
+        if (answer != null) entity.setAnswer(answer.isBlank() ? null : answer.trim());
+        if (link != null) entity.setLink(link.isBlank() ? null : link.trim());
+        entity.setManual(true);
+        return questionRepository.save(entity);
+    }
+
+    @Transactional
+    public void delete(Long questionId) {
+        questionRepository.findById(questionId).ifPresent(questionRepository::delete);
+    }
+
+    @Transactional
+    public ExperienceQuestion toggleFavorite(Long questionId) {
+        ExperienceQuestion entity = questionRepository.findById(questionId)
+                .orElseThrow(() -> new IllegalArgumentException("题目不存在"));
+        entity.setFavorite(!entity.isFavorite());
+        return questionRepository.save(entity);
+    }
+
+    private String questionKey(ExperienceQuestion question) {
+        return question.getCategory() + "|" + question.getQuestion();
     }
 
     @Transactional
@@ -50,18 +131,31 @@ public class ExperienceQuestionService {
     public List<ExperienceQuestion> list(Long experienceId) {
         if (experienceId == null) return List.of();
         List<ExperienceQuestion> questions = questionRepository.findByExperienceIdOrderByOrderIndexAscIdAsc(experienceId);
-        if (!questions.isEmpty()) return questions;
         InterviewExperience experience = experienceRepository.findById(experienceId).orElse(null);
-        if (experience == null) return List.of();
-        syncForExperience(experience);
+        if (experience == null) return questions;
+        if (!Boolean.TRUE.equals(experience.getQuestionsInitialized())) {
+            if (questions.isEmpty()) syncForExperience(experience);
+            else {
+                experience.setQuestionsInitialized(true);
+                experienceRepository.save(experience);
+            }
+        }
         return questionRepository.findByExperienceIdOrderByOrderIndexAscIdAsc(experienceId);
     }
 
     @Transactional
     public Map<String, Object> buildPracticePayload(Long experienceId) {
+        return buildPracticePayload(experienceId, null);
+    }
+
+    @Transactional
+    public Map<String, Object> buildPracticePayload(Long experienceId, Long questionId) {
         InterviewExperience experience = experienceRepository.findById(experienceId).orElse(null);
         if (experience == null) return Map.of();
         List<ExperienceQuestion> questions = list(experienceId);
+        if (questionId != null) {
+            questions = questions.stream().filter(item -> questionId.equals(item.getId())).toList();
+        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("experienceId", experienceId);
         payload.put("company", experience.getCompany() != null ? experience.getCompany() : "");
@@ -77,7 +171,9 @@ public class ExperienceQuestionService {
         int order = 1;
         for (ExperienceQuestion question : questions) {
             if (question == null || question.getQuestion() == null || question.getQuestion().isBlank()) continue;
-            sb.append(order++).append(". [").append(question.getCategory()).append("] ")
+            String category = question.getCategory() != null && !question.getCategory().isBlank()
+                    ? question.getCategory() : "其他";
+            sb.append(order++).append(". [").append(category).append("] ")
                     .append(question.getQuestion().trim()).append('\n');
         }
         return sb.toString().trim();

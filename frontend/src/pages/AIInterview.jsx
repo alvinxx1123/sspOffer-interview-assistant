@@ -317,14 +317,18 @@ function StructuredAssistantContent({ result, fallback, traceId }) {
 export default function AIInterview() {
   const [searchParams] = useSearchParams()
   const experienceIdParam = searchParams.get('experienceId')
+  const questionIdParam = searchParams.get('questionId')
   const applicationIdParam = searchParams.get('applicationId')
   const [companies, setCompanies] = useState([])
   const [departments, setDepartments] = useState([])
   const [company, setCompany] = useState('')
   const [department, setDepartment] = useState('')
   const [position, setPosition] = useState('')
+  const [stage, setStage] = useState('')
   const [resumeContent, setResumeContent] = useState('')
   const [savedResumes, setSavedResumes] = useState([])
+  const [resumesLoaded, setResumesLoaded] = useState(false)
+  const defaultResumeApplied = useRef(false)
   const [selectedResumeId, setSelectedResumeId] = useState('')
   const [saveResumeUpload, setSaveResumeUpload] = useState(true)
   const [directMode, setDirectMode] = useState(false)
@@ -362,14 +366,27 @@ export default function AIInterview() {
   useEffect(() => {
     api.getCompanies().then(setCompanies).catch(console.error)
     api.getResumes()
-      .then(list => setSavedResumes(Array.isArray(list) ? list : []))
+      .then(list => {
+        setSavedResumes(Array.isArray(list) ? list : [])
+        setResumesLoaded(true)
+      })
       .catch(console.error)
   }, [])
 
   useEffect(() => {
+    if (!resumesLoaded || defaultResumeApplied.current || applicationIdParam) return
+    defaultResumeApplied.current = true
+    const resume = savedResumes.find(item => item.defaultResume)
+    if (resume) {
+      setSelectedResumeId(String(resume.id))
+      setResumeContent(resume.content || '')
+    }
+  }, [resumesLoaded, savedResumes, applicationIdParam])
+
+  useEffect(() => {
     if (!experienceIdParam) return undefined
     let active = true
-    api.getExperiencePractice(experienceIdParam)
+    api.getExperiencePractice(experienceIdParam, questionIdParam)
       .then(payload => {
         if (!active || !payload) return
         setCompany(payload.company || '')
@@ -386,7 +403,7 @@ export default function AIInterview() {
       })
       .catch(err => setResumeMsg('加载面经练习失败: ' + (err?.message || '')))
     return () => { active = false }
-  }, [experienceIdParam])
+  }, [experienceIdParam, questionIdParam])
 
   useEffect(() => {
     if (!applicationIdParam) return
@@ -399,13 +416,15 @@ export default function AIInterview() {
         setCompany(app.company || '')
         setDepartment(app.department || '')
         setPosition(app.position || '')
+        setStage(app.status || '')
         setResumeMsg(`已从投递记录带入目标信息${app.status ? `，当前阶段：${app.status}` : ''}`)
-        if (app.resumeId != null) {
-          const resume = (Array.isArray(resumes) ? resumes : []).find(item => String(item.id) === String(app.resumeId))
-          if (resume) {
-            setSelectedResumeId(String(resume.id))
-            setResumeContent(resume.content || '')
-          }
+        const allResumes = Array.isArray(resumes) ? resumes : []
+        const resume = app.resumeId != null
+          ? allResumes.find(item => String(item.id) === String(app.resumeId))
+          : allResumes.find(item => item.defaultResume)
+        if (resume) {
+          setSelectedResumeId(String(resume.id))
+          setResumeContent(resume.content || '')
         }
       })
       .catch(console.error)
@@ -439,6 +458,7 @@ export default function AIInterview() {
         department || '',
         resumeContent || '',
         position || '',
+        stage || '',
         {
           onStep: (step) => {
             const normalized = normalizeThinkingStep(step)
@@ -566,6 +586,22 @@ export default function AIInterview() {
   useEffect(() => {
     loadHistory()
   }, [])
+
+  const retryReport = async (sid) => {
+    if (!sid) return
+    try {
+      await api.retrySessionReport(sid)
+      if (sid === sessionId) {
+        await pollSessionReport(sid)
+      } else {
+        const detail = await api.getChatSession(sid)
+        setViewingSession(detail)
+        loadHistory()
+      }
+    } catch (e) {
+      alert('重新生成失败：' + (e?.message || '请稍后重试'))
+    }
+  }
 
   const pollSessionReport = async (sid) => {
     setSessionReportLoading(true)
@@ -721,6 +757,17 @@ export default function AIInterview() {
               placeholder="如：后端开发"
             />
           </div>
+          <div className="form-group">
+            <label>面试阶段</label>
+            <select value={stage} onChange={(e) => setStage(e.target.value)}>
+              <option value="">未指定</option>
+              <option value="笔试">笔试</option>
+              <option value="一面">一面</option>
+              <option value="二面">二面</option>
+              <option value="三面">三面</option>
+              <option value="HR面">HR面</option>
+            </select>
+          </div>
         </div>
         <div className="resume-section">
           <label className="resume-section-label">简历（复用已保存简历、上传或直接输入）</label>
@@ -874,7 +921,10 @@ export default function AIInterview() {
                   {sessionReport && (
                     <>
                       {sessionReport.reportStatus === 'FAILED' && (
-                        <div className="coach-text">报告生成失败：{sessionReport.reportError || '请稍后重试'}</div>
+                        <div className="coach-text">
+                          报告生成失败：{sessionReport.reportError || '请稍后重试'}
+                          <button type="button" className="btn-secondary btn-sm" onClick={() => retryReport(sessionId)}>重新生成</button>
+                        </div>
                       )}
                       {sessionReport.reportStatus === 'INSUFFICIENT' && (
                         <div className="coach-text">尚无有效作答，未生成评分。</div>
@@ -1092,6 +1142,15 @@ export default function AIInterview() {
                       <>
                         <ScoreBlock data={parseJsonLike(viewingSession.reportJson)} title="本场完整面试评价" />
                         <ComparisonBlock comparison={parseJsonLike(viewingSession.reportJson)?.comparison} />
+                        {['FAILED', 'INSUFFICIENT'].includes(viewingSession.reportStatus) && (
+                          <button
+                            type="button"
+                            className="btn-secondary btn-sm"
+                            onClick={() => retryReport(viewingSession.sessionId)}
+                          >
+                            重新生成报告
+                          </button>
+                        )}
                       </>
                     )}
                     <h4>问答记录</h4>
