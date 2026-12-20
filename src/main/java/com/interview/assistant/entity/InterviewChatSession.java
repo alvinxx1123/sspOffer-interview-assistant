@@ -35,6 +35,25 @@ public class InterviewChatSession {
     private String department;
 
     @JsonView(Views.List.class)
+    private String position;
+
+    @JsonView(Views.List.class)
+    private String interviewStage;
+
+    @JsonView(Views.List.class)
+    private String interviewMode;
+
+    @JsonView(Views.List.class)
+    private Long resumeId;
+
+    /** 直接练习模式下绑定的面经与题目；普通生成会话为空。 */
+    @JsonView(Views.List.class)
+    private Long experienceId;
+
+    @JsonView(Views.List.class)
+    private Long questionId;
+
+    @JsonView(Views.List.class)
     private LocalDateTime createdAt = LocalDateTime.now();
 
     @JsonView(Views.List.class)
@@ -55,6 +74,25 @@ public class InterviewChatSession {
     @Column(columnDefinition = "TEXT")
     @JsonView(Views.Detail.class)
     private String reportSummary; // 人类可读总结
+
+    @Column(length = 20)
+    @JsonView(Views.List.class)
+    private String reportStatus; // PENDING / GENERATING / COMPLETED / FAILED / INSUFFICIENT
+
+    @Column(length = 500)
+    @JsonView(Views.Detail.class)
+    private String reportError;
+
+    @Column(columnDefinition = "TEXT")
+    @JsonView(Views.Detail.class)
+    private String planJson; // 结构化面试计划 JSON
+
+    @JsonView(Views.Detail.class)
+    private Integer currentQuestionOrder;
+
+    @Column(columnDefinition = "TEXT")
+    @JsonView(Views.Detail.class)
+    private String stateJson; // 面试运行态 JSON
 
     @OneToMany(mappedBy = "session", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder ASC, id ASC")
@@ -78,6 +116,18 @@ public class InterviewChatSession {
     public void setCompany(String company) { this.company = company; }
     public String getDepartment() { return department; }
     public void setDepartment(String department) { this.department = department; }
+    public String getPosition() { return position; }
+    public void setPosition(String position) { this.position = position; }
+    public String getInterviewStage() { return interviewStage; }
+    public void setInterviewStage(String interviewStage) { this.interviewStage = interviewStage; }
+    public String getInterviewMode() { return interviewMode; }
+    public void setInterviewMode(String interviewMode) { this.interviewMode = interviewMode; }
+    public Long getResumeId() { return resumeId; }
+    public void setResumeId(Long resumeId) { this.resumeId = resumeId; }
+    public Long getExperienceId() { return experienceId; }
+    public void setExperienceId(Long experienceId) { this.experienceId = experienceId; }
+    public Long getQuestionId() { return questionId; }
+    public void setQuestionId(Long questionId) { this.questionId = questionId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getEndedAt() { return endedAt; }
@@ -91,6 +141,16 @@ public class InterviewChatSession {
     public void setReportJson(String reportJson) { this.reportJson = reportJson; }
     public String getReportSummary() { return reportSummary; }
     public void setReportSummary(String reportSummary) { this.reportSummary = reportSummary; }
+    public String getReportStatus() { return reportStatus; }
+    public void setReportStatus(String reportStatus) { this.reportStatus = reportStatus; }
+    public String getReportError() { return reportError; }
+    public void setReportError(String reportError) { this.reportError = reportError; }
+    public String getPlanJson() { return planJson; }
+    public void setPlanJson(String planJson) { this.planJson = planJson; }
+    public Integer getCurrentQuestionOrder() { return currentQuestionOrder; }
+    public void setCurrentQuestionOrder(Integer currentQuestionOrder) { this.currentQuestionOrder = currentQuestionOrder; }
+    public String getStateJson() { return stateJson; }
+    public void setStateJson(String stateJson) { this.stateJson = stateJson; }
 
     public List<InterviewChatMessage> getMessages() { return messages; }
     public void setMessages(List<InterviewChatMessage> messages) { this.messages = messages; }

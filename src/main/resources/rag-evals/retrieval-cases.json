@@ -1,0 +1,452 @@
+[
+  {
+    "id": "rag-query-001",
+    "query": "字节基础架构 Redis 缓存设计 面经",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["Redis缓存设计"],
+    "note": "公司+部门+技术点精确召回"
+  },
+  {
+    "id": "rag-query-002",
+    "query": "字节 MySQL 索引优化 怎么问",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["MySQL索引优化", "MySQL事务隔离级别"],
+    "note": "同一技术点可能命中总述或八股块"
+  },
+  {
+    "id": "rag-query-003",
+    "query": "字节 LRU 缓存 算法题",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["LRU缓存"],
+    "note": "算法片段召回"
+  },
+  {
+    "id": "rag-query-004",
+    "query": "字节 两数之和 算法",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["两数之和"],
+    "note": "算法题中文短 query"
+  },
+  {
+    "id": "rag-query-005",
+    "query": "字节 反转链表 原题",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["反转链表"],
+    "note": "算法题召回"
+  },
+  {
+    "id": "rag-query-006",
+    "query": "RAG 原理 大模型微调 字节面经",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["RAG原理", "大模型微调方法"],
+    "note": "AI 八股召回"
+  },
+  {
+    "id": "rag-query-007",
+    "query": "Transformer 自注意力 面试题",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["Transformer结构"],
+    "note": "AI 八股具体术语"
+  },
+  {
+    "id": "rag-query-008",
+    "query": "RocksDB compaction LSM 读放大 实习",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["RocksDB compaction", "LSM 读放大优化"],
+    "note": "实习经历英文术语"
+  },
+  {
+    "id": "rag-query-009",
+    "query": "KV 存储引擎 RocksDB 字节",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["KV 存储引擎"],
+    "note": "项目/实习长尾词"
+  },
+  {
+    "id": "rag-query-010",
+    "query": "Spring Cloud Redis 热点数据 项目",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["Spring Cloud", "Redis缓存热点数据"],
+    "note": "项目经历召回"
+  },
+  {
+    "id": "rag-query-011",
+    "query": "Redis 持久化 RDB AOF 字节项目",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["Redis持久化"],
+    "note": "Redis 持久化可能来自项目或八股"
+  },
+  {
+    "id": "rag-query-012",
+    "query": "JVM 内存模型 字节后端八股",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["JVM内存模型"],
+    "note": "Java 八股召回"
+  },
+  {
+    "id": "rag-query-013",
+    "query": "ConcurrentHashMap 线程池 TCP 字节",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["ConcurrentHashMap", "线程池", "TCP"],
+    "note": "多关键词八股"
+  },
+  {
+    "id": "rag-query-014",
+    "query": "短链服务 系统设计 字节三面",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["设计短链服务"],
+    "note": "总述中的系统设计"
+  },
+  {
+    "id": "rag-query-015",
+    "query": "阿里 淘宝 项目深挖 细节",
+    "company": "阿里巴巴",
+    "department": "淘宝",
+    "topK": 5,
+    "expectedSnippets": ["项目深挖", "问了很多细节"],
+    "note": "阿里总述召回"
+  },
+  {
+    "id": "rag-query-016",
+    "query": "阿里 电商 秒杀系统 设计",
+    "company": "阿里巴巴",
+    "department": "淘宝",
+    "topK": 5,
+    "expectedSnippets": ["电商秒杀系统设计"],
+    "note": "项目经历精确召回"
+  },
+  {
+    "id": "rag-query-017",
+    "query": "淘宝 HashMap 原理 面试",
+    "company": "阿里巴巴",
+    "department": "淘宝",
+    "topK": 5,
+    "expectedSnippets": ["HashMap原理"],
+    "note": "Java 基础八股"
+  },
+  {
+    "id": "rag-query-018",
+    "query": "线程池参数 阿里 Java",
+    "company": "阿里巴巴",
+    "department": "淘宝",
+    "topK": 5,
+    "expectedSnippets": ["线程池参数"],
+    "note": "线程池参数召回"
+  },
+  {
+    "id": "rag-query-019",
+    "query": "阿里 锁优化 面经",
+    "company": "阿里巴巴",
+    "department": "淘宝",
+    "topK": 5,
+    "expectedSnippets": ["锁优化"],
+    "note": "短关键词召回"
+  },
+  {
+    "id": "rag-query-020",
+    "query": "手写单例 生产者消费者 阿里算法",
+    "company": "阿里巴巴",
+    "department": "淘宝",
+    "topK": 5,
+    "expectedSnippets": ["手写单例", "生产者消费者"],
+    "note": "算法/手写题召回"
+  },
+  {
+    "id": "rag-query-021",
+    "query": "ConcurrentHashMap 阿里线程池八股",
+    "company": "阿里巴巴",
+    "department": "淘宝",
+    "topK": 5,
+    "expectedSnippets": ["ConcurrentHashMap", "线程池"],
+    "note": "总述中的八股组合"
+  },
+  {
+    "id": "rag-query-022",
+    "query": "腾讯 WXG 高并发 系统开发",
+    "company": "腾讯",
+    "department": "WXG",
+    "topK": 5,
+    "expectedSnippets": ["高并发系统开发"],
+    "note": "项目经历召回"
+  },
+  {
+    "id": "rag-query-023",
+    "query": "腾讯 Go 和 Java 区别",
+    "company": "腾讯",
+    "department": "WXG",
+    "topK": 5,
+    "expectedSnippets": ["Go和Java的区别", "Go协程"],
+    "note": "语言对比相关召回"
+  },
+  {
+    "id": "rag-query-024",
+    "query": "WXG Go 协程 Java 多线程 对比",
+    "company": "腾讯",
+    "department": "WXG",
+    "topK": 5,
+    "expectedSnippets": ["Go协程", "Java多线程对比"],
+    "note": "八股细节召回"
+  },
+  {
+    "id": "rag-query-025",
+    "query": "腾讯 Redis 集群 面经",
+    "company": "腾讯",
+    "department": "WXG",
+    "topK": 5,
+    "expectedSnippets": ["Redis集群"],
+    "note": "Redis 集群召回"
+  },
+  {
+    "id": "rag-query-026",
+    "query": "腾讯 二叉树 中序遍历 算法",
+    "company": "腾讯",
+    "department": "WXG",
+    "topK": 5,
+    "expectedSnippets": ["二叉树中序遍历"],
+    "note": "算法题召回"
+  },
+  {
+    "id": "rag-query-027",
+    "query": "腾讯 链表相交 算法",
+    "company": "腾讯",
+    "department": "WXG",
+    "topK": 5,
+    "expectedSnippets": ["链表相交"],
+    "note": "算法题召回"
+  },
+  {
+    "id": "rag-query-028",
+    "query": "腾讯 一面基础 算法 二面项目",
+    "company": "腾讯",
+    "department": "WXG",
+    "topK": 5,
+    "expectedSnippets": ["一面基础+算法", "二面项目"],
+    "note": "流程信息召回"
+  },
+  {
+    "id": "rag-query-029",
+    "query": "美团 到家 项目 技术选型 原因",
+    "company": "美团",
+    "department": "到家",
+    "topK": 5,
+    "expectedSnippets": ["技术选型原因"],
+    "note": "总述召回"
+  },
+  {
+    "id": "rag-query-030",
+    "query": "美团 消息队列 系统 项目",
+    "company": "美团",
+    "department": "到家",
+    "topK": 5,
+    "expectedSnippets": ["消息队列系统"],
+    "note": "项目经历召回"
+  },
+  {
+    "id": "rag-query-031",
+    "query": "美团 Kafka 原理",
+    "company": "美团",
+    "department": "到家",
+    "topK": 5,
+    "expectedSnippets": ["Kafka原理"],
+    "note": "Kafka 八股召回"
+  },
+  {
+    "id": "rag-query-032",
+    "query": "美团 分布式事务 怎么问",
+    "company": "美团",
+    "department": "到家",
+    "topK": 5,
+    "expectedSnippets": ["分布式事务"],
+    "note": "分布式事务召回"
+  },
+  {
+    "id": "rag-query-033",
+    "query": "美团 限流 熔断 面经",
+    "company": "美团",
+    "department": "到家",
+    "topK": 5,
+    "expectedSnippets": ["限流熔断"],
+    "note": "稳定性关键词召回"
+  },
+  {
+    "id": "rag-query-034",
+    "query": "美团 快速排序 算法",
+    "company": "美团",
+    "department": "到家",
+    "topK": 5,
+    "expectedSnippets": ["快速排序"],
+    "note": "算法题召回"
+  },
+  {
+    "id": "rag-query-035",
+    "query": "二分查找变种 美团到家",
+    "company": "美团",
+    "department": "到家",
+    "topK": 5,
+    "expectedSnippets": ["二分查找变种"],
+    "note": "算法变种召回"
+  },
+  {
+    "id": "rag-query-036",
+    "query": "Kafka 分布式事务 限流熔断 美团",
+    "company": "美团",
+    "department": "到家",
+    "topK": 5,
+    "expectedSnippets": ["Kafka原理", "分布式事务", "限流熔断"],
+    "note": "多主题八股召回"
+  },
+  {
+    "id": "rag-query-037",
+    "query": "Redis 和 Memcached 区别 CAP Raft",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["Redis 和 Memcached 区别", "CAP", "Raft"],
+    "note": "字节第二条八股召回"
+  },
+  {
+    "id": "rag-query-038",
+    "query": "大模型 RAG 检索项目 LangChain",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["大模型 RAG 检索项目", "LangChain"],
+    "note": "RAG 项目召回"
+  },
+  {
+    "id": "rag-query-039",
+    "query": "Redis 项目 持久化 集群模式 字节",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["Redis 项目", "集群模式"],
+    "note": "Redis 项目块召回"
+  },
+  {
+    "id": "rag-query-040",
+    "query": "链表双指针 mid 题 字节",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["链表双指针 mid 题"],
+    "note": "算法描述召回"
+  },
+  {
+    "id": "rag-query-041",
+    "query": "字节 HashMap ConcurrentHashMap 线程池",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["HashMap", "ConcurrentHashMap", "线程池"],
+    "note": "Java 八股混合召回"
+  },
+  {
+    "id": "rag-query-042",
+    "query": "阿里 生产者消费者 算法 手写",
+    "company": "阿里巴巴",
+    "department": "淘宝",
+    "topK": 5,
+    "expectedSnippets": ["生产者消费者"],
+    "note": "手写并发题召回"
+  },
+  {
+    "id": "rag-query-043",
+    "query": "阿里 手写单例 面经",
+    "company": "阿里巴巴",
+    "department": "淘宝",
+    "topK": 5,
+    "expectedSnippets": ["手写单例"],
+    "note": "手写设计模式题召回"
+  },
+  {
+    "id": "rag-query-044",
+    "query": "腾讯 链表相交 二叉树遍历",
+    "company": "腾讯",
+    "department": "WXG",
+    "topK": 5,
+    "expectedSnippets": ["二叉树遍历", "链表相交"],
+    "note": "算法组合召回"
+  },
+  {
+    "id": "rag-query-045",
+    "query": "腾讯 三面 HR 一面基础",
+    "company": "腾讯",
+    "department": "WXG",
+    "topK": 5,
+    "expectedSnippets": ["一面基础+算法", "三面HR"],
+    "note": "面试流程召回"
+  },
+  {
+    "id": "rag-query-046",
+    "query": "美团 二分查找 快速排序",
+    "company": "美团",
+    "department": "到家",
+    "topK": 5,
+    "expectedSnippets": ["快速排序", "二分查找"],
+    "note": "算法组合召回"
+  },
+  {
+    "id": "rag-query-047",
+    "query": "美团 项目问得很细 选型原因",
+    "company": "美团",
+    "department": "到家",
+    "topK": 5,
+    "expectedSnippets": ["项目问得很细", "技术选型原因"],
+    "note": "项目深挖风格召回"
+  },
+  {
+    "id": "rag-query-048",
+    "query": "Redis 持久化 MySQL 事务隔离 JVM",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["Redis持久化", "MySQL事务隔离级别", "JVM内存模型"],
+    "note": "八股多点召回"
+  },
+  {
+    "id": "rag-query-049",
+    "query": "Spring Cloud 微服务 Redis 热点缓存",
+    "company": "字节跳动",
+    "department": "基础架构部",
+    "topK": 5,
+    "expectedSnippets": ["微服务项目", "Spring Cloud", "Redis缓存热点数据"],
+    "note": "项目技术栈召回"
+  },
+  {
+    "id": "rag-query-050",
+    "query": "美团 Kafka 分布式事务 消息队列系统",
+    "company": "美团",
+    "department": "到家",
+    "topK": 5,
+    "expectedSnippets": ["消息队列系统", "Kafka原理", "分布式事务"],
+    "note": "项目+八股混合召回"
+  }
+]

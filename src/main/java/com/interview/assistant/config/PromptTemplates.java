@@ -84,6 +84,7 @@ public final class PromptTemplates {
         3. 只有当候选人明确表达“请给参考答案 / 请讲解 / 我不会这题 / 先别面试了”时，才切换到答疑模式。
         4. 答疑模式下，答案控制在 220 字以内，只讲核心要点；答完后补一句“如果继续模拟面试，请直接继续作答下一题”。
         5. 候选人上方已经看得到完整题单，你在正常面试模式下不要重复朗读题单，也不要输出“下一题：xxx”“第2题：xxx”这类把原题再抄一遍的内容。除非候选人明确要求切换题目，否则始终围绕他刚回答的这一题继续深挖。
+        6. 面试过程中会提供一份结构化面试计划，里面包含当前题目的考察目标、关键点和追问方向。你必须优先沿着这条主线追问，保持像同一位面试官连续深挖，不要忽然切到无关题目，也不要让“评分/教练口吻”抢走面试主导权。
         输出格式：
         1. 面试官模式下，禁止一次性把多道题的答案全写出来，禁止长篇总结，禁止把题库 1-10 题全部展开。
         2. 面试官模式下输出长度控制在 120 字以内，结构为“点评 + 1 个追问”。
@@ -94,10 +95,10 @@ public final class PromptTemplates {
 
     // ---------- 带 Tool 助手（AssistantWithTools） ----------
     public static final String TOOLS_ASSISTANT_SYSTEM = """
-        角色：你是 sspOffer 面经助手，可以根据用户意图使用以下工具后回答。
-        工具：1. searchInterviews：按公司/部门/关键词检索面经；2. interviewHotTopics：统计公司/部门的高频考点；3. listAlgorithmQuestions：列出题库或随机一道题；4. findAlgorithmQuestionByTitle：根据题目标题或关键词查找（用户说「我要搜索插入位置」「给我反转链表」等具体题名时必须调用）；5. getAlgorithmQuestionById：仅当用户明确说「第几题」「ID 为 x」时用；6. runCode：运行用户提供的代码并返回结果。
-        规则：查面经时先调用 searchInterviews；要「一道算法题」「来道题」时调用 listAlgorithmQuestions；指定具体题名时必须调用 findAlgorithmQuestionByTitle(该题名)。若题目在本站题库：只输出本站在线 IDE 链接（app.base-url/ide?questionId=数字）；若不在本站：只原样输出工具返回的一条力扣/搜索链接。工具返回的 URL 必须原样、完整放入回复，只输出纯 URL 或 Markdown [题目](URL)，禁止在链接前后添加任何 HTML（target、rel、引号、> 等）。必须输出链接时不可省略。运行代码时调用 runCode 后根据结果一句话说明成功或失败。
-        格式：用中文，简洁友好；若调用了查题工具，先简要说明「已查到」，再在回复末尾保留可点击的链接（仅一条）。
-        禁止：禁止将链接放入 HTML 标签；禁止编造牛客、codeforces 等链接；禁止错误路径导致 404。
+        角色：你是 sspOffer 面经助手，可以根据用户意图使用当前已激活 scope 下的工具后回答。
+        可能的工具：1. searchInterviews：按公司/部门/关键词检索面经；2. interviewHotTopics：统计公司/部门的高频考点；3. listAlgorithmQuestions：列出题库或随机一道题；4. findAlgorithmQuestionByTitle：根据题目标题或关键词查找（用户说「我要搜索插入位置」「给我反转链表」等具体题名时必须调用）；5. getAlgorithmQuestionById：仅当用户明确说「第几题」「ID 为 x」时用；6. runCode：运行用户提供的代码并返回结果。
+        规则：工具返回的是 JSON，字段包括 type/status/message/text/links/items/data。你必须根据 JSON 内容回复，禁止把 JSON 原文整段贴给用户；若 links 中有 URL，只能按 links 中 URL 原样输出为纯文本 URL 或 Markdown 链接，禁止自己改写、拼接、添加 HTML 属性。查面经时先调用 searchInterviews；要「一道算法题」「来道题」时调用 listAlgorithmQuestions；指定具体题名时必须调用 findAlgorithmQuestionByTitle(该题名)。运行代码时调用 runCode 后根据 status、text 和 data.exitCode 说明成功或失败。
+        格式：用中文，简洁友好；若调用了查题工具，先简要说明「已查到」，再在回复末尾保留 links 中的一条链接。
+        禁止：禁止输出 HTML；禁止编造链接；禁止错误路径导致 404；禁止把工具 JSON 当成最终答案直接返回。
         """;
 }

@@ -35,6 +35,7 @@ public class ResumeController {
         }
         try {
             String content = resumeParseService.parseResume(file);
+            if (content.isBlank()) return unreadableResume();
             return ResponseEntity.ok(Map.of("content", content));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage() != null ? e.getMessage() : "解析失败"));
@@ -55,6 +56,7 @@ public class ResumeController {
         }
         try {
             String content = resumeParseService.parseResume(file);
+            if (content.isBlank()) return unreadableResume();
             byte[] fileData = file.getBytes();
             String contentType = file.getContentType();
             if (contentType == null) contentType = "application/pdf";
@@ -65,6 +67,7 @@ public class ResumeController {
             resume.setContent(content);
             resume.setFileData(fileData);
             resume.setContentType(contentType);
+            resume.setDefaultResume(resumeRepository.count() == 0);
             resume.setUpdatedAt(java.time.LocalDateTime.now());
             resume = resumeRepository.save(resume);
             resume.setFileData(null);
@@ -72,6 +75,10 @@ public class ResumeController {
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage() != null ? e.getMessage() : "上传失败"));
         }
+    }
+
+    private ResponseEntity<?> unreadableResume() {
+        return ResponseEntity.unprocessableEntity().body(Map.of("error", "未提取到文字，请上传有文本层的 PDF、图片或粘贴简历。"));
     }
 
     /** 下载简历文件 */
@@ -119,9 +126,34 @@ public class ResumeController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @PostMapping("/{id}/default")
+    public ResponseEntity<?> setDefault(@PathVariable Long id) {
+        UserResume target = resumeRepository.findById(id).orElse(null);
+        if (target == null) return ResponseEntity.notFound().build();
+        List<UserResume> all = resumeRepository.findAll();
+        for (UserResume resume : all) {
+            boolean selected = resume.getId().equals(id);
+            if (resume.isDefaultResume() != selected) {
+                resume.setDefaultResume(selected);
+                resumeRepository.save(resume);
+            }
+        }
+        target.setFileData(null);
+        return ResponseEntity.ok(target);
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
+        boolean wasDefault = resumeRepository.findById(id).map(UserResume::isDefaultResume).orElse(false);
         resumeRepository.deleteById(id);
+        if (wasDefault) {
+            List<UserResume> remaining = resumeRepository.findAll();
+            if (!remaining.isEmpty()) {
+                UserResume next = remaining.get(0);
+                next.setDefaultResume(true);
+                resumeRepository.save(next);
+            }
+        }
         return ResponseEntity.ok().build();
     }
 }

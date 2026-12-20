@@ -7,7 +7,8 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "interview_chat_messages")
+@Table(name = "interview_chat_messages", uniqueConstraints = @UniqueConstraint(
+        name = "uk_chat_turn_role", columnNames = {"session_id", "turn_id", "role"}))
 public class InterviewChatMessage {
 
     @Id
@@ -26,6 +27,9 @@ public class InterviewChatMessage {
 
     private int sortOrder;
 
+    @Column(length = 64)
+    private String turnId;
+
     private LocalDateTime createdAt = LocalDateTime.now();
 
     @JsonView(InterviewChatSession.Views.Detail.class)
@@ -43,6 +47,9 @@ public class InterviewChatMessage {
     @JsonView(InterviewChatSession.Views.Detail.class)
     public int getSortOrder() { return sortOrder; }
     public void setSortOrder(int sortOrder) { this.sortOrder = sortOrder; }
+    @JsonIgnore
+    public String getTurnId() { return turnId; }
+    public void setTurnId(String turnId) { this.turnId = turnId; }
     @JsonView(InterviewChatSession.Views.Detail.class)
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

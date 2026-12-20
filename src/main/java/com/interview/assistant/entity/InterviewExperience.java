@@ -91,6 +91,9 @@ public class InterviewExperience {
     @JsonDeserialize(using = JsonArrayOrStringDeserializer.class)
     private String algorithmLinks;
 
+    @Column(name = "questions_initialized")
+    private Boolean questionsInitialized = false;
+
     private LocalDateTime createdAt = LocalDateTime.now();
 
     public Long getId() { return id; }
@@ -129,6 +132,8 @@ public class InterviewExperience {
     public void setLlmQuestions(String llmQuestions) { this.llmQuestions = llmQuestions; }
     public String getAlgorithmQuestions() { return algorithmQuestions; }
     public void setAlgorithmQuestions(String algorithmQuestions) { this.algorithmQuestions = algorithmQuestions; }
+    public Boolean getQuestionsInitialized() { return questionsInitialized; }
+    public void setQuestionsInitialized(Boolean questionsInitialized) { this.questionsInitialized = questionsInitialized; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

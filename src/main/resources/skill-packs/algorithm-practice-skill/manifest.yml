@@ -1,0 +1,38 @@
+name: algorithm-practice-skill
+version: 1.0.0
+description: Route algorithm practice, title lookup, question detail, and IDE-link requests to local algorithm tools.
+triggers:
+  - "来道"
+  - "搜索插入"
+  - "算法题"
+  - "力扣"
+  - "leetcode"
+  - "题库"
+  - "来道题"
+  - "一道题"
+  - "推荐题"
+  - "链表"
+  - "二叉树"
+  - "动态规划"
+  - "lru"
+  - "反转链表"
+  - "两数之和"
+  - "在线 ide"
+  - "练习链接"
+  - "哪里练"
+
+examples:
+  - 给我一道中等难度算法题
+  - 查一下反转链表并给我练习链接
+toolScopes:
+  - algorithm
+permissions:
+  - algorithm.questions.read
+  - algorithm.links.read
+forbidden:
+  - 未明确题目 ID 时按 ID 查询
+  - 自行拼接或改写题目链接
+  - 把查询请求误当成代码执行请求
+evalCases:
+  - "agent-evals/regression-cases.json#algorithm-link-*"
+  - "agent-evals/regression-cases.json#golden-algorithm-link-*"

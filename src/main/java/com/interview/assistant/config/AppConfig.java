@@ -4,6 +4,7 @@ import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.embedding.onnx.allminilml6v2.AllMiniLmL6V2EmbeddingModel;
 import dev.langchain4j.store.embedding.EmbeddingStore;
+import com.interview.assistant.repository.InterviewEmbeddingEntryRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -45,24 +46,35 @@ public class AppConfig implements WebMvcConfigurer {
                 .allowedHeaders("*");
     }
 
-    /** 智谱 API Key 已配置时使用智谱 Embedding，否则使用本地 AllMiniLM */
+    /** 智谱 Embedding 单独配置；未配置时使用本地 AllMiniLM，避免 DeepSeek key 被误发到智谱接口。 */
     @Bean
     public EmbeddingModel embeddingModel(@Value("${zhipu.apiKey:}") String zhipuApiKey,
+                                        @Value("${zhipu.embedding.base-url:}") String zhipuEmbeddingBaseUrl,
+                                        @Value("${zhipu.embedding.model:embedding-2}") String zhipuEmbeddingModel,
                                         WebClient.Builder webClientBuilder) {
-        String key = (zhipuApiKey != null && !zhipuApiKey.isBlank()) ? zhipuApiKey : System.getenv("ZHIPU_API_KEY");
+        String key = firstNonBlank(zhipuApiKey);
         if (key != null && !key.isBlank()) {
-            return new ZhipuEmbeddingModel(key, "", "embedding-2", webClientBuilder);
+            return new ZhipuEmbeddingModel(key, zhipuEmbeddingBaseUrl, zhipuEmbeddingModel, webClientBuilder);
         }
         return new AllMiniLmL6V2EmbeddingModel();
     }
 
     @Bean
-    public EmbeddingStore<TextSegment> embeddingStore() {
-        return new InterviewEmbeddingStore();
+    public EmbeddingStore<TextSegment> embeddingStore(InterviewEmbeddingEntryRepository repository) {
+        return new JpaInterviewEmbeddingStore(repository);
     }
 
     @Bean
     public WebClient.Builder webClientBuilder() {
         return WebClient.builder();
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value.trim();
+            }
+        }
+        return null;
     }
 }

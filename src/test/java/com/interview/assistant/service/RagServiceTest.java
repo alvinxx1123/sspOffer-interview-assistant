@@ -2,12 +2,14 @@ package com.interview.assistant.service;
 
 import com.interview.assistant.config.InterviewEmbeddingStore;
 import com.interview.assistant.entity.InterviewExperience;
+import com.interview.assistant.model.RagRetrievedSnippet;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.onnx.allminilml6v2.AllMiniLmL6V2EmbeddingModel;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -88,6 +90,46 @@ class RagServiceTest {
     }
 
     @Test
+    void searchWithCitations_shouldFuseBm25VectorAndRerankWithStableCitation() {
+        InterviewExperience experience = new InterviewExperience();
+        experience.setId(30L);
+        experience.setCompany("字节跳动");
+        experience.setDepartment("基础架构");
+        experience.setPosition("后端");
+        experience.setSource("牛客");
+        experience.setContent("Redis 缓存一致性项目面经。");
+        experience.setProjectExperiences("Redis 项目使用延迟双删处理缓存一致性，并通过 MQ 重试。\n");
+        ragService.indexExperience(experience);
+
+        List<RagRetrievedSnippet> first = ragService.searchWithCitations(
+                "Redis 项目 延迟双删 缓存一致性 MQ 重试",
+                "字节跳动",
+                "基础架构",
+                5
+        );
+        List<RagRetrievedSnippet> second = ragService.searchWithCitations(
+                "Redis 项目 延迟双删 缓存一致性 MQ 重试",
+                "字节跳动",
+                "基础架构",
+                5
+        );
+
+        assertFalse(first.isEmpty());
+        RagRetrievedSnippet top = first.get(0);
+        assertTrue(top.getCitationId().startsWith("rag-"));
+        assertEquals(top.getCitationId(), second.get(0).getCitationId());
+        assertEquals("牛客", top.getSource());
+        assertEquals("30", top.getExperienceId());
+        assertEquals("2", top.getIndexVersion());
+        assertTrue(top.getBm25Score() > 0.0);
+        assertTrue(top.getVectorScore() > 0.0);
+        assertTrue(top.getRerankScore() > 0.0);
+        assertTrue(ragService.search("Redis 延迟双删", "字节跳动", "基础架构", 1)
+                .get(0)
+                .startsWith("[rag-"));
+    }
+
+    @Test
     void search_withCompanyDepartmentFilter_onlyReturnsMatching() {
         InterviewExperience exp = new InterviewExperience();
         exp.setId(10L);
@@ -106,5 +148,89 @@ class RagServiceTest {
         assertFalse(bytedance.isEmpty(), "字节跳动/基础架构 应能检索到");
         assertTrue(other.stream().noneMatch(s -> s.contains("字节")),
                 "指定阿里/中间件时不应返回字节的面经（或返回空）");
+    }
+
+    @Test
+    void removeExperience_shouldDeleteIndexedChunks() {
+        InterviewExperience exp = new InterviewExperience();
+        exp.setId(20L);
+        exp.setCompany("美团");
+        exp.setDepartment("到家");
+        exp.setPosition("后端");
+        exp.setSource("牛客");
+        exp.setContent("美团到家面经。");
+        exp.setBaguQuestions("Kafka 高水位、Redis 缓存击穿。");
+
+        ragService.indexExperience(exp);
+        assertFalse(ragService.search("Kafka 高水位", "美团", "到家", 5).isEmpty());
+
+        ragService.removeExperience(20L);
+        assertTrue(ragService.search("Kafka 高水位", "美团", "到家", 5).isEmpty(),
+                "删除面经后 RAG 内存索引也应同步删除该面经的所有块");
+    }
+
+    @Test
+    void unrelatedQueryShouldNotReturnWeakEvidence() {
+        InterviewExperience exp = new InterviewExperience();
+        exp.setId(42L);
+        exp.setCompany("字节跳动");
+        exp.setDepartment("基础架构");
+        exp.setContent("Redis 缓存设计、MySQL 索引优化。");
+        exp.setBaguQuestions("Redis 持久化、JVM 内存模型。");
+        ragService.indexExperience(exp);
+
+        assertTrue(ragService.search("火星土壤湿度测量仪维护流程", "字节跳动", "基础架构", 5).isEmpty(),
+                "无相关证据时不应把低分向量候选当成检索结果");
+        assertFalse(ragService.search("Redis 缓存设计", "字节跳动", "基础架构", 5).isEmpty());
+    }
+
+    @Test
+    void longFieldShouldBeSplitAndTailShouldBeRetrievable() {
+        InterviewExperience exp = new InterviewExperience();
+        exp.setId(43L);
+        exp.setCompany("美团");
+        exp.setDepartment("到家");
+        exp.setContent("前文".repeat(600) + "末尾独特标记");
+        ragService.indexExperience(exp);
+
+        assertTrue(ragService.indexSize() > 1, "长文本应拆成多个片段而不是直接截断");
+        List<String> results = ragService.search("末尾独特标记", "美团", "到家", 5);
+        assertFalse(results.isEmpty());
+        assertTrue(results.get(0).contains("末尾独特标记"), "尾部内容必须进入可检索片段");
+    }
+
+    @Test
+    void plainTextExperience_shouldBeRetrievableAsOverview() {
+        InterviewExperience exp = new InterviewExperience();
+        exp.setId(40L);
+        exp.setCompany("字节跳动");
+        exp.setDepartment("基础架构");
+        exp.setPosition("后端");
+        exp.setSource("牛客");
+        exp.setContent("如何修复热键倾斜？这是唯一的技术问题。");
+
+        ragService.indexExperience(exp);
+
+        Map<String, String> structured = ragService.searchStructuredForDeepQuestions(
+                "字节跳动 基础架构 热键倾斜", "字节跳动", "基础架构");
+        assertTrue(structured.containsKey("总述"), "纯文本面经应作为总述证据进入出题上下文");
+        assertTrue(structured.get("总述").contains("热键倾斜"));
+    }
+
+    @Test
+    void emptyArrayPlaceholders_shouldNotCreateChunksOrDuplicateProjectChunks() {
+        InterviewExperience exp = new InterviewExperience();
+        exp.setId(41L);
+        exp.setCompany("美团");
+        exp.setDepartment("到家");
+        exp.setProjectExperiences("[]");
+        exp.setInternshipExperiences("[]");
+        exp.setBaguQuestions(" ");
+        exp.setProjectExperience("Redis 项目：延迟双删。");
+
+        ragService.indexExperience(exp);
+
+        assertEquals(1, ragService.indexSize(), "空数组占位符不能建索引，兼容字段只应生成一个项目片段");
+        assertTrue(ragService.search("Redis 延迟双删", "美团", "到家", 5).get(0).contains("延迟双删"));
     }
 }

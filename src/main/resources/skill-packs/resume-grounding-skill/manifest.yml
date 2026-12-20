@@ -1,0 +1,28 @@
+name: resume-grounding-skill
+version: 1.0.0
+description: Ground question generation and follow-up in internships, projects, technologies, and achievements present in the candidate resume.
+triggers:
+  - "简历"
+  - "实习"
+  - "项目"
+  - "经历"
+  - "技术栈"
+  - "候选人"
+
+examples:
+  - 根据我的简历生成项目深挖问题
+  - 围绕简历里的 RAG 项目继续追问
+toolScopes:
+  - interview
+permissions:
+  - resumes.read
+  - interview.questions.generate
+  - interview.experiences.read
+
+forbidden:
+  - 编造简历中不存在的经历或技术栈
+  - 忽略明确写出的量化成果
+  - 将推测内容表述为候选人事实
+evalCases:
+  - "resume-grounding:project-tech-stack"
+  - "resume-grounding:quantified-achievement"

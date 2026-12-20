@@ -1,0 +1,27 @@
+name: experience-cleaning-skill
+version: 1.0.0
+description: Clean OCR and manually entered interview experiences before storage while preserving their original meaning.
+triggers:
+  - "清洗"
+  - "整理"
+  - "去重"
+  - "ocr"
+  - "录入"
+  - "噪音"
+  - "错别字"
+
+examples:
+  - 清洗这段 OCR 面经并去掉重复题目
+  - 录入前整理公司、部门和问题字段
+toolScopes:
+  - interview
+permissions:
+  - interview.experiences.read
+  - interview.experiences.write
+forbidden:
+  - 编造缺失的公司、部门或岗位
+  - 主观改写题目原意
+  - 删除无法确认但可能有效的技术信息
+evalCases:
+  - "experience-cleaning:ocr-noise"
+  - "experience-cleaning:duplicate-questions"

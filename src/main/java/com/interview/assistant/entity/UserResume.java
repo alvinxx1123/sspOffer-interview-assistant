@@ -29,6 +29,9 @@ public class UserResume {
     /** 文件 MIME 类型，如 application/pdf */
     private String contentType;
 
+    @Column(name = "default_resume")
+    private boolean defaultResume;
+
     private LocalDateTime createdAt = LocalDateTime.now();
     private LocalDateTime updatedAt = LocalDateTime.now();
 
@@ -44,6 +47,8 @@ public class UserResume {
     public void setFileData(byte[] fileData) { this.fileData = fileData; }
     public String getContentType() { return contentType; }
     public void setContentType(String contentType) { this.contentType = contentType; }
+    public boolean isDefaultResume() { return defaultResume; }
+    public void setDefaultResume(boolean defaultResume) { this.defaultResume = defaultResume; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

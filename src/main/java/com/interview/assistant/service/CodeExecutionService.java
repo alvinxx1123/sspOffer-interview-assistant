@@ -26,11 +26,14 @@ public class CodeExecutionService {
     private int pistonTimeoutSeconds;
 
     private final WebClient.Builder webClientBuilder;
+    private final SecurityAuditService securityAuditService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public CodeExecutionService(WebClient.Builder webClientBuilder) {
+    public CodeExecutionService(WebClient.Builder webClientBuilder,
+                                SecurityAuditService securityAuditService) {
         this.webClientBuilder = webClientBuilder;
+        this.securityAuditService = securityAuditService;
     }
 
     private static final Map<String, String> LANGUAGE_MAP = Map.ofEntries(
@@ -41,12 +44,14 @@ public class CodeExecutionService {
     );
 
     public ExecutionResult execute(String language, String code, String stdin, boolean acmMode) {
+        long startedAt = System.currentTimeMillis();
         String baseUrl = (pistonApiUrl != null && !pistonApiUrl.isBlank()) ? pistonApiUrl.trim() : "https://emkc.org/api/v2/piston";
         if (pistonApiUrl == null || pistonApiUrl.isBlank()) {
             log.warn("piston.api-url 未配置，使用默认公网地址。自建 Piston 请在 application.yml 或环境变量 PISTON_API_URL 中配置");
         }
         log.info("代码执行使用 Piston 地址: {}", baseUrl);
-        String pistonLang = LANGUAGE_MAP.getOrDefault(language.toLowerCase(), language.toLowerCase());
+        String normalizedLanguage = (language == null || language.isBlank()) ? "java" : language.trim().toLowerCase();
+        String pistonLang = LANGUAGE_MAP.getOrDefault(normalizedLanguage, normalizedLanguage);
         String version = getDefaultVersion(pistonLang);
 
         try {
@@ -103,15 +108,43 @@ public class CodeExecutionService {
             if (node.has("compile") && node.get("compile").has("stderr")) {
                 String compileErr = node.get("compile").get("stderr").asText();
                 if (!compileErr.isEmpty()) {
-                    return new ExecutionResult("", compileErr, -1);
+                    ExecutionResult result = new ExecutionResult("", compileErr, -1);
+                    auditCodeRun(language, code, result, "compile_error", startedAt);
+                    return result;
                 }
             }
 
-            return new ExecutionResult(stdout, stderr, code_);
+            ExecutionResult result = new ExecutionResult(stdout, stderr, code_);
+            auditCodeRun(language, code, result, code_ == 0 ? "ok" : "error", startedAt);
+            return result;
         } catch (Exception e) {
             log.error("Code execution failed", e);
-            return new ExecutionResult("", "执行失败: " + e.getMessage(), -1);
+            ExecutionResult result = new ExecutionResult("", "执行失败: " + e.getMessage(), -1);
+            auditCodeRun(language, code, result, "error", startedAt);
+            return result;
         }
+    }
+
+    private void auditCodeRun(String language,
+                              String code,
+                              ExecutionResult result,
+                              String status,
+                              long startedAt) {
+        if (securityAuditService == null) {
+            return;
+        }
+        String message = result != null && result.stderr() != null && !result.stderr().isBlank()
+                ? result.stderr()
+                : "code execution " + status;
+        securityAuditService.recordCodeRun(
+                "code-execution-service",
+                language,
+                code,
+                status,
+                result != null ? result.exitCode() : -1,
+                message,
+                System.currentTimeMillis() - startedAt
+        );
     }
 
     /** Piston 以文件第一个类为入口（忽略 name）。将包含 main 的 public class 移到最前，保留原名（如 test） */

@@ -1,6 +1,7 @@
 package com.interview.assistant.capability;
 
 import com.interview.assistant.entity.InterviewExperience;
+import com.interview.assistant.model.AgentToolResult;
 import com.interview.assistant.repository.InterviewExperienceRepository;
 import org.springframework.stereotype.Component;
 
@@ -26,7 +27,7 @@ public class InterviewInsightsCapability {
     }
 
     /** 统计某公司/部门的高频考点（简单词频版），用于“面经情报” */
-    public String hotTopics(String company, String department, int topN) {
+    public AgentToolResult hotTopics(String company, String department, int topN) {
         List<InterviewExperience> list;
         if (company != null && !company.isBlank() && department != null && !department.isBlank()) {
             list = repo.findByCompanyAndDepartment(company.trim(), department.trim());
@@ -36,7 +37,7 @@ public class InterviewInsightsCapability {
             list = repo.findAll();
         }
         if (list == null || list.isEmpty()) {
-            return "暂无面经数据。";
+            return AgentToolResult.error("interview_hot_topics", "暂无面经数据。");
         }
 
         Map<String, Integer> freq = new HashMap<>();
@@ -52,25 +53,25 @@ public class InterviewInsightsCapability {
         List<Map.Entry<String, Integer>> items = new ArrayList<>(freq.entrySet());
         items.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
         int n = Math.max(5, Math.min(topN, 30));
-        StringBuilder sb = new StringBuilder();
-        sb.append("高频考点（简单统计）：\n");
+        AgentToolResult out = AgentToolResult.ok("interview_hot_topics", "已生成高频考点统计。")
+                .putData("sampleSize", list.size());
         int count = 0;
         for (var it : items) {
             if (count >= n) break;
-            sb.append(count + 1).append(". ").append(it.getKey()).append("（").append(it.getValue()).append("）\n");
+            out.addItem(Map.of(
+                    "rank", count + 1,
+                    "title", it.getKey(),
+                    "count", it.getValue()
+            ));
             count++;
         }
-        return sb.toString().trim();
+        return out;
     }
 
     private void addText(Map<String, Integer> freq, String s) {
         if (s == null || s.isBlank()) return;
         String cleaned = s.replace('\n', ' ').replace('\r', ' ');
-        String[] parts = cleaned.split("[\\s,，;；/|、。！？()（）【】\\[\\]<>《》:：]+ ");
-        // 上面 split 的正则末尾带空格，兜底再切一次
-        if (parts.length <= 1) {
-            parts = cleaned.split("[\\s,，;；/|、。！？()（）【】\\[\\]<>《》:：]+ ");
-        }
+        String[] parts = cleaned.split("[\\s,，;；/|、。！？()（）【】\\[\\]<>《》:：]+");
 
         // 去重：同一条面经里重复词只计一次，减少刷频
         Set<String> seen = new HashSet<>();

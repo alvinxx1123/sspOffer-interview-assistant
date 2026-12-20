@@ -25,23 +25,30 @@ spring:
         dialect: org.hibernate.dialect.H2Dialect
         format_sql: true
 
-# 智谱 GLM 与 Embedding：API Key 配置后，对话使用 GLM，RAG 向量使用智谱 Embedding-2（未配置则 RAG 使用本地 AllMiniLM）
+# 大模型对话：默认使用 DeepSeek 的 OpenAI 兼容接口。
+# 设置 LLM_API_KEY 或 DEEPSEEK_API_KEY 即可；如需切换供应商，可覆盖 LLM_BASE_URL / LLM_MODEL。
+llm:
+  api-key: "${LLM_API_KEY:${DEEPSEEK_API_KEY:}}"
+  base-url: "${LLM_BASE_URL:}"
+  model: "${LLM_MODEL:}"
+  question-model: "${LLM_QUESTION_MODEL:}"
+  chat-model: "${LLM_CHAT_MODEL:}"
+  replay-model: "${LLM_REPLAY_MODEL:}"
+
+# 智谱仅用于可选的视觉解析与远程 Embedding；未配置 ZHIPU_API_KEY 时，RAG 使用本地 AllMiniLM。
 zhipu:
   apiKey: "${ZHIPU_API_KEY:}"
   # embedding:
   #   base-url: ""   # 可选，默认 https://open.bigmodel.cn/api/paas/v4
   #   model: "embedding-2"
-  # 主模型（对话、复盘等）: glm-4-flash, glm-4, glm-4.6v, glm-4.6v-flash 等
+  # 兼容旧智谱配置：仅在未配置 LLM_API_KEY / DEEPSEEK_API_KEY 且配置了 ZHIPU_API_KEY 时作为对话模型回退。
   model: glm-4.6v
-  # 深挖问题生成专用：更快模型提速
   questionModel: glm-4-flash
-  # 面试对话/答疑专用：更快模型 + 更高 token 避免截断
   chatModel: glm-4-flash
   # 图片解析用的视觉模型（glm-4v-flash 不支持 Base64，需用 glm-4v-plus 或 glm-4.6v）
   visionModel: glm-4v-plus
   # 视觉模型回退顺序：当前模型失败时依次尝试，提升图片 OCR 稳定性
   visionFallbackModels: glm-4.6v
-  # 复盘专用：纯文本分析，用 flash 提速（不要用 glm-4.6v 等多模态慢模型）
   replayModel: glm-4-flash
 
 # Piston 代码执行 API
@@ -54,6 +61,8 @@ piston:
 # 推荐 SearchCans（provider: searchcans）：注册即送 100 次额度，支持 Bing，国内可用。密钥在 searchcans.com → API Keys 创建。
 # 也可选 bing（Azure 订阅密钥）或 serper（Google，需 serper.dev API Key）
 app:
+  ocr:
+    api-key: "${ZHIPU_OCR_API_KEY:${zhipu.apiKey:}}"
   admin-password: "${APP_ADMIN_PASSWORD:}"
   base-url: ""
   algorithm-search:
@@ -61,6 +70,21 @@ app:
     provider: "searchcans"    # searchcans / bing / serper，可在本地覆盖
     api-key: "${ALGO_SEARCH_API_KEY:}"   # 勿在本文件写死真实 key，改用环境变量或 application-local.yml
     serper-api-url: "https://google.serper.dev/search"
+  mcp:
+    enabled: true
+    api-token: "${APP_MCP_API_TOKEN:}"
+    approval-token: "${APP_MCP_APPROVAL_TOKEN:}"
+    # 可选多客户端身份配置：clientA=tokenA,clientB=tokenB
+    clients: "${APP_MCP_CLIENTS:}"
+    rate-limit:
+      requests-per-minute: 60
+
+  external-mcp:
+    enabled: "${EXTERNAL_MCP_ENABLED:false}"
+    server-url: "${EXTERNAL_MCP_URL:}"
+    endpoint: "${EXTERNAL_MCP_ENDPOINT:/mcp}"
+    auth-token: "${EXTERNAL_MCP_TOKEN:}"
+    request-timeout-seconds: "${EXTERNAL_MCP_TIMEOUT_SECONDS:20}"
 
 server:
   port: 8080

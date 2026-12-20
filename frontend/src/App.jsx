@@ -6,6 +6,7 @@ import AIInterview from './pages/AIInterview'
 import Replay from './pages/Replay'
 import OnlineIDE from './pages/OnlineIDE'
 import Resumes from './pages/Resumes'
+import DeveloperConsole from './pages/DeveloperConsole'
 
 function App() {
   return (
@@ -17,6 +18,7 @@ function App() {
         <Route path="ai-interview" element={<AIInterview />} />
         <Route path="replay" element={<Replay />} />
         <Route path="ide" element={<OnlineIDE />} />
+        <Route path="developer" element={<DeveloperConsole />} />
       </Route>
     </Routes>
   )

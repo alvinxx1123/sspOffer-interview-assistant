@@ -54,8 +54,19 @@ async function request(path, options = {}, requireAuth = false) {
   }
 }
 
+async function upload(path, field, file) {
+  const body = new FormData()
+  body.append(field, file)
+  return request(path, { method: 'POST', headers: {}, body })
+}
+
+function apiUrl(path) {
+  return API_BASE.replace(/\/$/, '') + path
+}
+
 export const api = {
   // 面经
+  getCapabilities: () => request('/system/capabilities'),
   getCompanies: () => request('/interviews/companies'),
   getDepartments: (company) => request(`/interviews/companies/${encodeURIComponent(company)}/departments`),
   searchInterviews: (company, department) => {
@@ -68,109 +79,47 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(experiences),
     }),
-  deleteExperience: async (id) => {
-    const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
-    const doDelete = async (url) => {
-      const res = await doFetch(url, { method: 'DELETE', headers: {} }, true)
-      if (res.ok) return true
-      const text = await res.text()
-      throw new Error(text || res.statusText)
-    }
-    const doPostDelete = async (url) => {
-      const opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }
-      const res = await doFetch(url, opts, true)
-      if (res.ok) return true
-      const text = await res.text()
-      throw new Error(text || res.statusText)
-    }
-    try {
-      await doPostDelete('http://127.0.0.1:8080/api/interviews/experiences/delete')
-      return
-    } catch (_) {}
-    try {
-      await doDelete(`http://127.0.0.1:8080/api/interviews/experiences/${id}`)
-      return
-    } catch (_) {}
-    try {
-      const proxyUrl = base.startsWith('http') ? `${base}/interviews/experiences/delete` : `${base}/interviews/experiences/delete`
-      await doPostDelete(proxyUrl)
-    } catch (e) {
-      throw new Error(e.message || '删除失败')
-    }
-  },
-  parseImage: async (file) => {
-    const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
-    const directUrl = 'http://127.0.0.1:8080/api/interviews/parseImage'
-    const proxyUrl = base.startsWith('http') ? `${base}/interviews/parseImage` : `${base}/interviews/parseImage`
-    const doParse = async (targetUrl) => {
-      const fd = new FormData()
-      fd.append('image', file)
-      return doFetch(targetUrl, { method: 'POST', headers: {}, body: fd }, true)
-    }
-    // 图片解析：先直连后端（代理常 404），失败再试代理
-    let res
-    try {
-      res = await doParse(directUrl)
-      if (res.ok) return res.json()
-    } catch (_) {}
-    try {
-      res = await doParse(proxyUrl)
-    } catch (_) {}
-    if (!res || !res.ok) {
-      let msg = res ? (res.status + ' ' + res.statusText) : '网络错误，请确认后端已启动'
-      try {
-        const body = await res?.json?.()
-        if (body?.error) msg = body.error
-        else if (body?.message) msg = body.message
-      } catch (_) {}
-      throw new Error(msg)
-    }
-    return res.json()
-  },
-  generateQuestions: async (company, department, resume) => {
-    const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
-    const directUrl = 'http://127.0.0.1:8080/api/interviews/questions'
-    const proxyUrl = base.startsWith('http') ? `${base}/interviews/questions` : `${base}/interviews/questions`
-    const body = JSON.stringify({ company, department, resume })
-    const doReq = (url) =>
-      doFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }, true)
-    let res
-    try {
-      res = await doReq(directUrl)
-      if (res?.ok) return (await res.text()) || null
-    } catch (_) {}
-    try {
-      res = await doReq(proxyUrl)
-    } catch (_) {}
-    if (!res || !res.ok) {
-      const msg = res ? (res.status + ' ' + res.statusText) : '请确认后端已启动 (mvn spring-boot:run) 且端口 8080 可访问'
-      let err = msg
-      try {
-        const json = await res?.json?.()
-        if (json?.error) err = json.error
-      } catch (_) {}
-      throw new Error(err)
-    }
-    const text = await res.text()
-    return text || null
-  },
+  deleteExperience: (id) =>
+    request('/interviews/experiences/delete', { method: 'POST', body: JSON.stringify({ id }) }),
+
+  parseImage: (file) => upload('/interviews/parse-image', 'image', file),
+  parseExperienceText: (text) =>
+    request('/interviews/parse-text', {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }),
+  getExperienceQuestions: (id) => request(`/interviews/experiences/${id}/questions`),
+  getExperiencePractice: (id, questionId) =>
+    request(`/interviews/experiences/${id}/practice${questionId ? `?questionId=${questionId}` : ''}`),
+  createExperienceQuestion: (experienceId, question) =>
+    request(`/interviews/experiences/${experienceId}/questions`, {
+      method: 'POST',
+      body: JSON.stringify(question),
+    }),
+  updateExperienceQuestion: (id, question) =>
+    request(`/interviews/questions/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(question),
+    }),
+  deleteExperienceQuestion: (id) => request(`/interviews/questions/${id}`, { method: 'DELETE' }),
+  favoriteExperienceQuestion: (id) =>
+    request(`/interviews/questions/${id}/favorite`, { method: 'POST' }),
+
+  generateQuestions: (company, department, resume, position = '', stage = '') =>
+    request('/interviews/questions', {
+      method: 'POST',
+      body: JSON.stringify({ company, department, position, stage, resume }),
+    }),
   /** 深挖问题 SSE 流式：onStep(阶段对象/文案)、onDelta(增量文本)、onResult(完整文本)、onError(错误信息) */
-  generateQuestionsStream: async (company, department, resume, { onStep, onDelta, onResult, onError }) => {
-    const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
-    const directUrl = 'http://127.0.0.1:8080/api/interviews/questions/stream'
-    const proxyUrl = base.startsWith('http') ? `${base}/interviews/questions/stream` : `${base}/interviews/questions/stream`
-    const body = JSON.stringify({ company, department, resume })
+  generateQuestionsStream: async (company, department, resume, position, stage, { onStep, onDelta, onResult, onError }) => {
+    const body = JSON.stringify({ company, department, position, stage, resume })
     const opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }
     let res
     try {
-      res = await doFetch(directUrl, opts, true)
-    } catch (_) {
-      try {
-        res = await doFetch(proxyUrl, opts, true)
-      } catch (e) {
-        onError?.(e?.message || '网络错误')
-        throw e
-      }
+      res = await doFetch(apiUrl('/interviews/questions/stream'), opts, true)
+    } catch (e) {
+      onError?.(e?.message || '网络错误')
+      throw e
     }
     if (!res || !res.ok) {
       const msg = res ? (res.status + ' ' + res.statusText) : '请求失败'
@@ -229,10 +178,43 @@ export const api = {
       reader.releaseLock()
     }
   },
-  chatSession: (sessionId, userMessage, questions, resume, company, department) =>
+  createInterviewSession: (payload) =>
+    request('/interviews/sessions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getInterviewTurns: (sessionId) =>
+    request(`/interviews/chat-sessions/${encodeURIComponent(sessionId)}/turns`),
+  getTools: () => request('/tools'),
+  getExternalMcpStatus: () => request('/external-mcp/status', {}, true),
+  getExternalMcpTools: () => request('/external-mcp/tools', {}, true),
+  getPendingMcpApprovals: (approvalToken) =>
+    request('/mcp/approvals', { headers: { 'X-MCP-Approval': approvalToken || '' } }),
+  approveMcpApproval: (approvalId, approvalToken) =>
+    request(`/mcp/approvals/${encodeURIComponent(approvalId)}/approve`, {
+      method: 'POST',
+      headers: { 'X-MCP-Approval': approvalToken || '' },
+    }),
+  getSkillRoute: (message) => request(`/tools/route?message=${encodeURIComponent(message)}`),
+  getAgentRuns: () => request('/agent-runs', {}, true),
+  getLearningProgress: () => request('/interviews/learning-progress', {}, true),
+  deleteLearningProgress: (id) =>
+    request(`/interviews/learning-progress/${id}`, { method: 'DELETE' }),
+  chatSession: (sessionId, userMessage, turnId, practice = {}) =>
     request('/interviews/chat-session', {
       method: 'POST',
-      body: JSON.stringify({ sessionId, userMessage, questions: questions || '', resume: resume || '', company: company || '', department: department || '' }),
+      body: JSON.stringify({
+        turnId: turnId || '',
+        sessionId,
+        userMessage,
+        ...(practice?.questionId ? { questionId: String(practice.questionId) } : {}),
+        ...(practice?.experienceId ? { experienceId: String(practice.experienceId) } : {}),
+      }),
+    }),
+  retrySessionReport: (sessionId) =>
+    request('/interviews/chat-session/report/retry', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId }),
     }),
   endChatSession: (sessionId, questions, resume, company, department) =>
     request('/interviews/chat-session/end', {
@@ -276,55 +258,18 @@ export const api = {
       body: JSON.stringify({ message }),
     }),
 
-  // 复盘（超时 3 分钟；先试代理，失败再直连后端，减少 Failed to fetch）
   analyzeReplay: async (company, department, content) => {
-    const ctrl = new AbortController()
-    const t = setTimeout(() => ctrl.abort(), 180000)
-    const body = JSON.stringify({ company, department, content })
-    let opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: ctrl.signal }
-    const p = getPassword()
-    if (p) opts.headers = { ...opts.headers, 'X-Admin-Password': p }
-    const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
-    const proxyUrl = base.startsWith('http') ? `${base}/replay/analyze` : `${base}/replay/analyze`
-    const directUrl = 'http://127.0.0.1:8080/api/replay/analyze'
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 180000)
     try {
-      let res = await doFetch(proxyUrl, opts, true)
-      if (res?.ok) {
-        clearTimeout(t)
-        const text = await res.text()
-        try { return text ? JSON.parse(text) : null } catch { return text }
-      }
-      if (res.status >= 400) {
-        clearTimeout(t)
-        const err = await res.text()
-        let msg = err
-        try { const j = JSON.parse(err); msg = j?.error || j?.message || err } catch (_) {}
-        throw new Error(`${res.status} ${msg}`)
-      }
-    } catch (e) {
-      if (e?.name === 'AbortError') {
-        clearTimeout(t)
-        throw new Error('请求超时（3 分钟）')
-      }
-      // 代理失败时再试直连
-      try {
-        const res = await doFetch(directUrl, opts, true)
-        clearTimeout(t)
-        if (!res.ok) {
-          const err = await res.text()
-          let msg = err
-          try { const j = JSON.parse(err); msg = j?.error || j?.message || err } catch (_) {}
-          throw new Error(`${res.status} ${msg}`)
-        }
-        const text = await res.text()
-        try { return text ? JSON.parse(text) : null } catch { return text }
-      } catch (e2) {
-        clearTimeout(t)
-        throw e2
-      }
+      return await request('/replay/analyze', {
+        method: 'POST',
+        body: JSON.stringify({ company, department, content }),
+        signal: controller.signal,
+      })
+    } finally {
+      clearTimeout(timeout)
     }
-    clearTimeout(t)
-    throw new Error('请求失败')
   },
   saveReplay: (record) =>
     request('/replay/save', {
@@ -418,65 +363,21 @@ export const api = {
     const u = URL.createObjectURL(blob)
     window.open(u, '_blank')
   },
-  parseResume: async (file) => {
-    const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
-    const directUrl = 'http://127.0.0.1:8080/api/resumes/parse'
-    const proxyUrl = base.startsWith('http') ? `${base}/resumes/parse` : `${base}/resumes/parse`
-    const doParse = async (url) => {
-      const fd = new FormData()
-      fd.append('file', file)
-      return doFetch(url, { method: 'POST', headers: {}, body: fd }, true)
-    }
-    let res
-    try {
-      res = await doParse(directUrl)
-      if (res.ok) return res.json()
-    } catch (_) {}
-    try {
-      res = await doParse(proxyUrl)
-    } catch (_) {}
-    if (!res || !res.ok) {
-      let msg = res ? (res.status + ' ' + res.statusText) : '网络错误'
-      try {
-        const body = await res?.json?.()
-        if (body?.error) msg = body.error
-      } catch (_) {}
-      throw new Error(msg)
-    }
-    return res.json()
-  },
+  parseResume: (file) => upload('/resumes/parse', 'file', file),
+
   getResumes: () => request('/resumes', {}, true),
   getResume: (id) => request(`/resumes/${id}`, {}, true),
+  setDefaultResume: (id) => request(`/resumes/${id}/default`, { method: 'POST' }),
   deleteResume: (id) =>
     request(`/resumes/${id}`, { method: 'DELETE' }),
 
   // 投递进度
   getApplications: () => request('/applications'),
-  createApplication: async (record) => {
-    const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE
-    const url = base.startsWith('http') ? `${base}/applications` : `${base}/applications`
-    const directUrl = 'http://127.0.0.1:8080/api/applications'
-    const opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) }
-    const handleRes = (res) => {
-      if (res.ok) return res.json()
-      return res.text().then((err) => {
-        let msg = err
-        try { const j = JSON.parse(err); msg = j?.error || j?.message || err } catch (_) {}
-        throw new Error(msg)
-      })
-    }
-    try {
-      const res = await doFetch(url, opts, true)
-      return await handleRes(res)
-    } catch (e) {
-      try {
-        const res = await doFetch(directUrl, opts, true)
-        return await handleRes(res)
-      } catch (e2) {
-        throw e2.message ? e2 : new Error('网络错误，请确认后端已启动')
-      }
-    }
-  },
+  createApplication: (record) =>
+    request('/applications', {
+      method: 'POST',
+      body: JSON.stringify(record),
+    }),
   updateApplication: (id, record) =>
     request(`/applications/${id}`, {
       method: 'PUT',

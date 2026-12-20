@@ -26,7 +26,7 @@ public class AdminPasswordFilter extends OncePerRequestFilter {
         String origin = request.getHeader("Origin");
         response.setHeader("Access-Control-Allow-Origin", origin != null && !origin.isEmpty() ? origin : "*");
         response.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, PATCH, OPTIONS");
-        response.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Admin-Password");
+        response.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Admin-Password, X-MCP-Token, X-MCP-Approval");
         response.setHeader("Access-Control-Max-Age", "86400");
     }
 
@@ -49,11 +49,23 @@ public class AdminPasswordFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
+        if (path.startsWith("/api/mcp")) {
+            chain.doFilter(request, response);
+            return;
+        }
         // 简历相关接口（含 GET 列表/详情/下载/预览）均需管理员密码，防止他人查看或下载
         boolean isResumeApi = path.startsWith("/api/resumes");
+        boolean isAgentRunApi = path.startsWith("/api/agent-runs");
+        boolean isAgentEvalApi = path.startsWith("/api/agent-evals");
+        boolean isRagEvalApi = path.startsWith("/api/rag-evals");
+        boolean isExternalMcpApi = path.startsWith("/api/external-mcp");
+        boolean isPersonalDataApi = path.startsWith("/api/interviews/chat-session")
+                || path.startsWith("/api/interviews/learning-progress")
+                || path.startsWith("/api/replay/records") || path.startsWith("/api/applications");
         boolean isModify = "POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method)
                 || "DELETE".equalsIgnoreCase(method) || "PATCH".equalsIgnoreCase(method);
-        if (!isModify && !isResumeApi) {
+        if (!isModify && !isResumeApi && !isAgentRunApi && !isAgentEvalApi && !isRagEvalApi
+                && !isPersonalDataApi && !isExternalMcpApi) {
             chain.doFilter(request, response);
             return;
         }

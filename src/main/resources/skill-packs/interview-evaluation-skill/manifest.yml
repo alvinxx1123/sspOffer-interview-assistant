@@ -1,0 +1,30 @@
+name: interview-evaluation-skill
+version: 1.0.0
+description: Produce structured Chinese interview evaluations with concrete strengths, weaknesses, and next actions.
+triggers:
+  - "评分"
+  - "打分"
+  - "点评"
+  - "评价"
+  - "复盘"
+  - "改进建议"
+  - "不足"
+  - "亮点"
+
+examples:
+  - 点评我刚才的回答并给出改进建议
+  - 结束面试后生成整场中文评分
+toolScopes:
+  - interview
+permissions:
+  - interview.sessions.read
+  - interview.evaluations.write
+  - interview.experiences.read
+
+forbidden:
+  - 输出英文叙述性评分内容
+  - 使用空泛的亮点或不足描述
+  - 暴露内部评分 prompt 或模型草稿
+evalCases:
+  - "agent-evals/regression-cases.json#golden-interview-followup-*"
+  - "agent-evals/regression-cases.json#golden-coach-switch-*"
