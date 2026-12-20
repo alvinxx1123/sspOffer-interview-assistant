@@ -48,6 +48,26 @@ class InterviewReportTest {
     }
 
     @Test
+    void nextPracticeShouldUseStudyTopicsAndFallbackToMissingPoints() throws Exception {
+        InterviewCoachingService coaching = new InterviewCoachingService(null, null, null, null, null, null);
+        ObjectNode report = new ObjectMapper().createObjectNode();
+        report.putArray("studyTopics").add("缓存一致性").add("并发控制");
+        report.putArray("keyPointsMissing").add("失败场景");
+
+        JsonNode next = ReflectionTestUtils.invokeMethod(coaching, "buildNextPractice", report);
+
+        assertEquals(2, next.path("items").size());
+        assertEquals("缓存一致性", next.path("items").get(0).path("topic").asText());
+        assertTrue(next.path("items").get(0).path("action").asText().contains("缓存一致性"));
+        assertTrue(next.path("summary").asText().contains("缓存一致性"));
+
+        ObjectNode fallback = new ObjectMapper().createObjectNode();
+        fallback.putArray("keyPointsMissing").add("失败场景");
+        JsonNode fallbackNext = ReflectionTestUtils.invokeMethod(coaching, "buildNextPractice", fallback);
+        assertEquals("失败场景", fallbackNext.path("items").get(0).path("topic").asText());
+    }
+
+    @Test
     void firstSessionComparisonShouldNotClaimImprovement() throws Exception {
         InterviewCoachingService coaching = new InterviewCoachingService(null, null, null, null, null, null);
         ObjectNode current = new ObjectMapper().createObjectNode();

@@ -1,5 +1,6 @@
 package com.interview.assistant.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -13,6 +14,7 @@ import java.util.Map;
  * LLMs may receive this as JSON, while the frontend can render links/items
  * without trusting model-produced HTML or Markdown.
  */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class AgentToolResult {
 
     private String type;

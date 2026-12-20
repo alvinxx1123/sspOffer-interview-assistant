@@ -213,6 +213,22 @@ function ScoreBlock({ data, title = '评分', showComparison = false }) {
           {renderList(data.studyTopics)}
         </>
       )}
+      {data.nextPractice?.items?.length > 0 && (
+        <div className="next-practice">
+          <div className="coach-subtitle">下一步练习建议</div>
+          {data.nextPractice.summary && (
+            <div className="coach-text">{formatPlainText(data.nextPractice.summary)}</div>
+          )}
+          <ol className="coach-list">
+            {data.nextPractice.items.map(item => (
+              <li key={`${item.order}-${item.topic}`}>
+                <strong>{formatPlainText(item.topic)}</strong>
+                ：{formatPlainText(item.action)}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       {showComparison && <ComparisonBlock comparison={data.comparison} />}
     </div>
   )
@@ -350,6 +366,7 @@ export default function AIInterview() {
   const [chatInput, setChatInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
   const [chatError, setChatError] = useState('')
+  const [chatHint, setChatHint] = useState('')
   const [pendingTurn, setPendingTurn] = useState(null)
   const [endingSession, setEndingSession] = useState(false)
   const [sessionReport, setSessionReport] = useState(null)
@@ -399,6 +416,7 @@ export default function AIInterview() {
     setSessionReportLoading(false)
     setPendingTurn(null)
     setChatError('')
+    setChatHint('')
     setDirectMode(false)
     if (!detail.endedAt && detail.sessionId) {
       localStorage.setItem(ACTIVE_SESSION_KEY, detail.sessionId)
@@ -561,6 +579,7 @@ export default function AIInterview() {
     setChatMessages([])
     setSessionReport(null)
     setSessionReportLoading(false)
+    setChatHint('')
     const nextSessionId = generateSessionId()
     setSessionId(nextSessionId)
     let generatedQuestions = ''
@@ -633,6 +652,12 @@ export default function AIInterview() {
       setPendingTurn(null)
     }
     setChatError('')
+    if (!retrying) {
+      const control = /(提示|答案|下一题|换题|结束|不会|暂时不知道)/.test(msg)
+      setChatHint(msg.length < 12 && !control
+        ? '回答较短，AI 可能难以评估；可以补充背景、方案、取舍和异常处理。'
+        : '')
+    }
     setChatLoading(true)
     try {
       const res = await api.chatSession(sessionId, msg, turnId, {
@@ -1187,6 +1212,7 @@ export default function AIInterview() {
                 )}
                 <div ref={chatEndRef} />
               </div>
+              {chatHint && <div className="chat-short-hint" role="status">{chatHint}</div>}
               {!sessionEnded && (
               <div className="chat-input-row">
                 <textarea

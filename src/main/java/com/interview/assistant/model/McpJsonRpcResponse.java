@@ -1,7 +1,9 @@
 package com.interview.assistant.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class McpJsonRpcResponse {
 
     private String jsonrpc = "2.0";

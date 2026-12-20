@@ -209,6 +209,7 @@ public class InterviewCoachingService {
             reportNode.set("turns", objectMapper.valueToTree(turns));
         }
         reportNode.set("comparison", buildHistoryComparison(reportNode, history, sessionId, mean, delta, n));
+        reportNode.set("nextPractice", buildNextPractice(reportNode));
         String reportJson = toJson(reportNode);
 
         s.setOverallScore(overall);
@@ -228,7 +229,16 @@ public class InterviewCoachingService {
         JsonNode parsed = safeParseJson(session.getReportJson());
         if (!parsed.isObject()) return session;
         ObjectNode report = (ObjectNode) parsed;
+        boolean changed = false;
+        if (!report.has("nextPractice")) {
+            report.set("nextPractice", buildNextPractice(report));
+            changed = true;
+        }
         if (report.has("comparison")) {
+            if (changed) {
+                session.setReportJson(toJson(report));
+                sessionRepository.save(session);
+            }
             return session;
         }
 
@@ -251,6 +261,8 @@ public class InterviewCoachingService {
         int mean = n > 0 ? Math.round((float) avg / n) : report.path("overall").asInt(0);
         int delta = report.path("overall").asInt(0) - mean;
         report.set("comparison", buildHistoryComparison(report, history, session.getSessionId(), mean, delta, n));
+        report.set("nextPractice", buildNextPractice(report));
+        changed = true;
 
         session.setReportJson(toJson(report));
         if ((session.getReportSummary() == null || session.getReportSummary().isBlank()) && report.has("summary")) {
@@ -272,6 +284,39 @@ public class InterviewCoachingService {
             return objectMapper.readTree(text);
         } catch (Exception e) {
             return objectMapper.createObjectNode().put("overall", 0).put("summary", "解析失败").put("raw", s);
+        }
+    }
+
+    /** 根据本场评分里暴露的补强主题，生成下一步可执行的练习建议。 */
+    private ObjectNode buildNextPractice(JsonNode report) {
+        ObjectNode next = objectMapper.createObjectNode();
+        java.util.LinkedHashSet<String> topics = new java.util.LinkedHashSet<>();
+        collectTopics(report.path("studyTopics"), topics);
+        if (topics.isEmpty()) collectTopics(report.path("keyPointsMissing"), topics);
+        if (topics.isEmpty()) collectTopics(report.path("weaknesses"), topics);
+        if (topics.isEmpty()) topics.add("复盘本场回答");
+
+        ArrayNode items = objectMapper.createArrayNode();
+        int order = 1;
+        for (String topic : topics) {
+            if (items.size() >= 3) break;
+            ObjectNode item = objectMapper.createObjectNode();
+            item.put("order", order++);
+            item.put("topic", topic);
+            item.put("action", "围绕「" + topic + "」完成 1-2 道专项练习，并用“结论-原理-权衡-异常”四步复盘。");
+            items.add(item);
+        }
+        next.put("summary", "建议优先补强：" + String.join("、", topics) + "。");
+        next.set("items", items);
+        return next;
+    }
+
+    private void collectTopics(JsonNode source, java.util.Set<String> topics) {
+        if (source == null || !source.isArray()) return;
+        for (JsonNode item : source) {
+            String text = zh(item.asText(""));
+            if (!text.isBlank()) topics.add(text);
+            if (topics.size() >= 3) return;
         }
     }
 

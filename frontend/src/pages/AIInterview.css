@@ -699,6 +699,16 @@
   line-height: 1.5;
 }
 
+.chat-short-hint {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid #d9a441;
+  border-radius: 9px;
+  background: rgba(217, 164, 65, 0.08);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
 .chat-error {
   display: flex;
   align-items: center;

@@ -42,6 +42,8 @@ cd frontend && npm ci && npm run dev
 16. 高风险工具审批记录已持久化到数据库，消费时使用条件更新，保证一次性；服务重启后未过期的审批仍可继续使用。
 17. 外部 MCP Client 使用官方 MCP Java SDK（`mcp-core` + Jackson 2 模块），默认关闭；通过 `app.external-mcp.*` 或 `EXTERNAL_MCP_*` 环境变量配置。
 18. 官方 MCP SDK 客户端兼容性测试会真实连接本应用的 `/api/mcp`，验证 initialize 与 tools/list；`GET /api/mcp` 按 Streamable HTTP 约定返回 405。
+19. 完整报告会附加 `nextPractice` 建议，调试页和报告会展示“下一步练习建议”；旧报告读取时会自动补齐。
+20. MCP Inspector CLI 已验证 initialize、tools/list（含 `--strict`）和只读 tools/call；JSON-RPC 成功响应不再输出 `error:null`，工具结果不再输出 schema 不允许的 `title:null` / `text:null`。
 
 ## 配置
 

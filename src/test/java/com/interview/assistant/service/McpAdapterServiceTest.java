@@ -42,6 +42,7 @@ class McpAdapterServiceTest {
                 .orElseThrow();
         Map<?, ?> meta = (Map<?, ?>) codeTool.get("_meta");
         assertEquals(true, meta.get("sspoffer/requiresApproval"));
+        assertFalse(objectMapper.writeValueAsString(response).contains("\"error\""));
     }
 
     @Test
@@ -90,6 +91,7 @@ class McpAdapterServiceTest {
 
         assertNotNull(response.getError());
         assertEquals(-32602, response.getError().code());
+        assertFalse(objectMapper.writeValueAsString(response).contains("\"result\""));
     }
 
     private McpJsonRpcRequest request(String json) throws Exception {

@@ -10,6 +10,16 @@ import static org.junit.jupiter.api.Assertions.*;
 class AgentToolResultTest {
 
     @Test
+    void shouldOmitUnsetOptionalFieldsToMatchOutputSchema() throws Exception {
+        AgentToolResult result = AgentToolResult.ok("test", "message");
+
+        String json = result.toJson(new ObjectMapper());
+
+        assertFalse(json.contains("\"title\""));
+        assertFalse(json.contains("\"text\""));
+    }
+
+    @Test
     void shouldSerializeStructuredLinksAndItems() throws Exception {
         AgentToolResult result = AgentToolResult.ok("algorithm_question", "本地题库已找到该题。")
                 .withTitle("LRU 缓存")
