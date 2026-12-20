@@ -35,6 +35,18 @@ public class InterviewChatSession {
     private String department;
 
     @JsonView(Views.List.class)
+    private String position;
+
+    @JsonView(Views.List.class)
+    private String interviewStage;
+
+    @JsonView(Views.List.class)
+    private String interviewMode;
+
+    @JsonView(Views.List.class)
+    private Long resumeId;
+
+    @JsonView(Views.List.class)
     private LocalDateTime createdAt = LocalDateTime.now();
 
     @JsonView(Views.List.class)
@@ -97,6 +109,14 @@ public class InterviewChatSession {
     public void setCompany(String company) { this.company = company; }
     public String getDepartment() { return department; }
     public void setDepartment(String department) { this.department = department; }
+    public String getPosition() { return position; }
+    public void setPosition(String position) { this.position = position; }
+    public String getInterviewStage() { return interviewStage; }
+    public void setInterviewStage(String interviewStage) { this.interviewStage = interviewStage; }
+    public String getInterviewMode() { return interviewMode; }
+    public void setInterviewMode(String interviewMode) { this.interviewMode = interviewMode; }
+    public Long getResumeId() { return resumeId; }
+    public void setResumeId(Long resumeId) { this.resumeId = resumeId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getEndedAt() { return endedAt; }

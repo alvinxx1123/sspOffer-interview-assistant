@@ -3,7 +3,10 @@ import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { generateTurnId, getLastQnA } from '../utils/interviewTurn'
+import TurnList from '../components/interview/TurnList'
 import './AIInterview.css'
+
+const ACTIVE_SESSION_KEY = 'sspoffice_active_interview_session'
 
 function generateSessionId() {
   return 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 11)
@@ -331,6 +334,7 @@ export default function AIInterview() {
   const defaultResumeApplied = useRef(false)
   const [selectedResumeId, setSelectedResumeId] = useState('')
   const [saveResumeUpload, setSaveResumeUpload] = useState(true)
+  const [interviewMode, setInterviewMode] = useState('QUICK')
   const [directMode, setDirectMode] = useState(false)
   const [questions, setQuestions] = useState('')
   const [sessionId, setSessionId] = useState('')
@@ -339,6 +343,7 @@ export default function AIInterview() {
   const [historySessions, setHistorySessions] = useState([])
   const [viewingSession, setViewingSession] = useState(null)
   const [loadingSession, setLoadingSession] = useState(false)
+  const [viewingTurns, setViewingTurns] = useState([])
   const [chatInput, setChatInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
   const [chatError, setChatError] = useState('')
@@ -363,6 +368,38 @@ export default function AIInterview() {
   const [toolsMessages, setToolsMessages] = useState([])
   const [toolsLoading, setToolsLoading] = useState(false)
 
+  const applySessionDetail = (detail) => {
+    if (!detail) return
+    setSessionId(detail.sessionId || '')
+    setQuestions(detail.questions || '')
+    setResumeContent(detail.resume || '')
+    setCompany(detail.company || '')
+    setDepartment(detail.department || '')
+    setPosition(detail.position || '')
+    setStage(detail.interviewStage || '')
+    setInterviewMode(detail.interviewMode || 'QUICK')
+    defaultResumeApplied.current = true
+    if (detail.resumeId != null) {
+      setSelectedResumeId(String(detail.resumeId))
+      defaultResumeApplied.current = true
+    }
+    setChatMessages((Array.isArray(detail.messages) ? detail.messages : []).map(message => ({
+      role: message.role,
+      content: message.content,
+    })))
+    setSessionEnded(Boolean(detail.endedAt))
+    setSessionReport(detail.reportJson || detail.reportStatus
+      ? { ...detail, parsedReport: parseJsonLike(detail.reportJson) }
+      : null)
+    setSessionReportLoading(false)
+    setPendingTurn(null)
+    setChatError('')
+    setDirectMode(false)
+    if (!detail.endedAt && detail.sessionId) {
+      localStorage.setItem(ACTIVE_SESSION_KEY, detail.sessionId)
+    }
+  }
+
   useEffect(() => {
     api.getCompanies().then(setCompanies).catch(console.error)
     api.getResumes()
@@ -386,20 +423,52 @@ export default function AIInterview() {
   useEffect(() => {
     if (!experienceIdParam) return undefined
     let active = true
-    api.getExperiencePractice(experienceIdParam, questionIdParam)
-      .then(payload => {
+    Promise.all([
+      api.getExperiencePractice(experienceIdParam, questionIdParam),
+      api.getResumes().catch(() => []),
+    ])
+      .then(async ([payload, resumes]) => {
         if (!active || !payload) return
+        const sid = generateSessionId()
+        const allResumes = Array.isArray(resumes) ? resumes : []
+        const resume = allResumes.find(item => item.defaultResume)
+        const resumeText = resume?.content || ''
         setCompany(payload.company || '')
         setDepartment(payload.department || '')
         setPosition(payload.position || '')
         setQuestions(payload.questionText || '')
-        setSessionId(generateSessionId())
+        setResumeContent(resumeText)
+        if (resume) {
+          setSelectedResumeId(String(resume.id))
+          defaultResumeApplied.current = true
+        }
+        setInterviewMode(questionIdParam ? 'FOCUS' : 'QUICK')
+        setSessionId(sid)
         setSessionEnded(false)
         setChatMessages([])
         setSessionReport(null)
         setSessionReportLoading(false)
         setThinkingSteps([])
         setDirectMode(true)
+        try {
+          await api.createInterviewSession({
+            sessionId: sid,
+            questions: payload.questionText || '',
+            resume: resumeText,
+            resumeId: resume?.id != null ? String(resume.id) : '',
+            company: payload.company || '',
+            department: payload.department || '',
+            position: payload.position || '',
+            stage: '',
+            mode: questionIdParam ? 'FOCUS' : 'QUICK',
+          })
+          if (active) localStorage.setItem(ACTIVE_SESSION_KEY, sid)
+        } catch (err) {
+          if (active) {
+            setSessionId('')
+            setResumeMsg('保存面试配置失败: ' + (err?.message || ''))
+          }
+        }
       })
       .catch(err => setResumeMsg('加载面经练习失败: ' + (err?.message || '')))
     return () => { active = false }
@@ -440,8 +509,27 @@ export default function AIInterview() {
     api.getDepartments(company).then(setDepartments).catch(console.error)
   }, [company])
 
+  useEffect(() => {
+    if (experienceIdParam || applicationIdParam) return undefined
+    const savedId = localStorage.getItem(ACTIVE_SESSION_KEY)
+    if (!savedId) return undefined
+    let active = true
+    api.getChatSession(savedId)
+      .then(detail => {
+        if (!active || !detail) return
+        if (detail.endedAt) {
+          localStorage.removeItem(ACTIVE_SESSION_KEY)
+          return
+        }
+        applySessionDetail(detail)
+      })
+      .catch(() => localStorage.removeItem(ACTIVE_SESSION_KEY))
+    return () => { active = false }
+  }, [])
+
   const generate = async () => {
     setLoading(true)
+    localStorage.removeItem(ACTIVE_SESSION_KEY)
     setDirectMode(false)
     setQuestions('')
     setThinkingSteps([])
@@ -452,6 +540,7 @@ export default function AIInterview() {
     setSessionReportLoading(false)
     const nextSessionId = generateSessionId()
     setSessionId(nextSessionId)
+    let generatedQuestions = ''
     try {
       await api.generateQuestionsStream(
         company || '',
@@ -471,6 +560,7 @@ export default function AIInterview() {
           },
           onResult: (text) => {
             const nextQuestions = text || ''
+            generatedQuestions = nextQuestions
             setQuestions(nextQuestions)
             setChatMessages([])
           },
@@ -480,6 +570,26 @@ export default function AIInterview() {
           },
         }
       )
+      if (generatedQuestions.trim()) {
+        try {
+          await api.createInterviewSession({
+            sessionId: nextSessionId,
+            questions: generatedQuestions,
+            resume: resumeContent || '',
+            resumeId: selectedResumeId || '',
+            company: company || '',
+            department: department || '',
+            position: position || '',
+            stage: stage || '',
+            mode: interviewMode,
+          })
+          localStorage.setItem(ACTIVE_SESSION_KEY, nextSessionId)
+        } catch (snapshotError) {
+          console.error(snapshotError)
+          setSessionId('')
+          setResumeMsg('保存面试配置失败: ' + (snapshotError?.message || ''))
+        }
+      }
     } catch (e) {
       console.error(e)
       setSessionId('')
@@ -502,12 +612,13 @@ export default function AIInterview() {
     setChatError('')
     setChatLoading(true)
     try {
-      const res = await api.chatSession(sessionId, msg, questions, resumeContent, company, department, turnId)
+      const res = await api.chatSession(sessionId, msg, turnId)
       const reply = res?.reply ?? (typeof res === 'string' ? res : '')
       setChatMessages((prev) => [...prev, { role: 'assistant', content: reply }])
       setPendingTurn(null)
       if (res?.ended) {
         setSessionEnded(true)
+        localStorage.removeItem(ACTIVE_SESSION_KEY)
         pollSessionReport(sessionId)
       }
     } catch (e) {
@@ -637,6 +748,7 @@ export default function AIInterview() {
     const sid = sessionId
     try {
       await api.endChatSession(sid, questions, resumeContent, company, department)
+      localStorage.removeItem(ACTIVE_SESSION_KEY)
       loadHistory()
       await pollSessionReport(sid)
     } catch (e) {
@@ -680,12 +792,39 @@ export default function AIInterview() {
         setLoadingSession(false)
         return
       }
-      setViewingSession(s || { ...sess, messages: [] })
+      const detail = s || { ...sess, messages: [] }
+      setViewingSession(detail)
+      if (detail.sessionId) {
+        api.getInterviewTurns(detail.sessionId)
+          .then(list => setViewingTurns(Array.isArray(list) ? list : []))
+          .catch(() => setViewingTurns([]))
+      } else {
+        setViewingTurns([])
+      }
     } catch (e) {
       console.error('查看会话失败', e)
       setViewingSession({ ...sess, messages: [], _error: true })
     } finally {
       setLoadingSession(false)
+    }
+  }
+
+  const continueSession = async (sess) => {
+    if (!sess) return
+    try {
+      const detail = sess.id != null && sess.id !== ''
+        ? await api.getChatSessionById(sess.id)
+        : await api.getChatSession(sess.sessionId)
+      if (!detail || detail.endedAt) {
+        alert('这场面试已经结束，请查看报告或开始新面试。')
+        return
+      }
+      applySessionDetail(detail)
+      setViewingSession(null)
+      setViewingTurns([])
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch (e) {
+      alert('继续面试失败：' + (e?.message || '请稍后重试'))
     }
   }
 
@@ -766,6 +905,14 @@ export default function AIInterview() {
               <option value="二面">二面</option>
               <option value="三面">三面</option>
               <option value="HR面">HR面</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label>练习模式</label>
+            <select value={interviewMode} onChange={(e) => setInterviewMode(e.target.value)}>
+              <option value="QUICK">快速练习</option>
+              <option value="FORMAL">正式模拟</option>
+              <option value="FOCUS">专项训练</option>
             </select>
           </div>
         </div>
@@ -898,18 +1045,23 @@ export default function AIInterview() {
                 {sessionEnded && <span className="session-ended-tag">会话已保存</span>}
               </div>
               <p className="chat-hint">上面已经一次性生成了整套题单，覆盖实习、项目、Java 八股和 AI/Agent/LLM 等方向。你可以按自己的节奏挑题作答；这里的面试官会基于你的回答继续深挖，不会再重新给整套题目。点击“结束当前会话并评分”后，再生成整场总结与分数。</p>
-              <div className="coach-panel">
-                <div className="coach-block">
-                  <div className="coach-title">辅助功能</div>
-                  <div className="coach-text">这些功能不会改变主流程，仅用于你在练习时查看当前回答点评、可继续深挖的问题和参考答案。</div>
-                  <div className="coach-actions">
-                    <button className="btn-secondary btn-sm" onClick={coachDoEvaluate} disabled={coachLoading || chatMessages.length < 2}>当前回答点评</button>
-                    <button className="btn-secondary btn-sm" onClick={coachDoFollowups} disabled={coachLoading || chatMessages.length < 2}>查看可继续深挖点</button>
-                    <button className="btn-secondary btn-sm" onClick={coachDoAnswer} disabled={coachLoading || chatMessages.length < 1}>查看参考答案</button>
-                    {coachLoading && <span className="coach-loading">处理中...</span>}
+              {(interviewMode !== 'FORMAL' || sessionEnded) && (
+                <div className="coach-panel">
+                  <div className="coach-block">
+                    <div className="coach-title">辅助功能</div>
+                    <div className="coach-text">这些功能不会改变主流程，仅用于你在练习时查看当前回答点评、可继续深挖的问题和参考答案。</div>
+                    <div className="coach-actions">
+                      <button className="btn-secondary btn-sm" onClick={coachDoEvaluate} disabled={coachLoading || chatMessages.length < 2}>当前回答点评</button>
+                      <button className="btn-secondary btn-sm" onClick={coachDoFollowups} disabled={coachLoading || chatMessages.length < 2}>查看可继续深挖点</button>
+                      <button className="btn-secondary btn-sm" onClick={coachDoAnswer} disabled={coachLoading || chatMessages.length < 1}>查看参考答案</button>
+                      {coachLoading && <span className="coach-loading">处理中...</span>}
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
+              {interviewMode === 'FORMAL' && !sessionEnded && (
+                <p className="chat-hint">正式模拟模式中隐藏即时点评和参考答案，结束后统一查看。</p>
+              )}
               {(sessionReportLoading || sessionReport) && (
                 <div className="coach-panel">
                   {sessionReportLoading && (
@@ -936,13 +1088,14 @@ export default function AIInterview() {
                         <>
                           <ScoreBlock data={sessionReport.parsedReport} title="本场完整面试评价" />
                           <ComparisonBlock comparison={sessionReport.parsedReport?.comparison} />
+                          <TurnList turns={sessionReport.parsedReport?.turns} />
                         </>
                       )}
                     </>
                   )}
                 </div>
               )}
-              {(coachEval || coachFollowups || coachAnswer) && (
+              {(interviewMode !== 'FORMAL' || sessionEnded) && (coachEval || coachFollowups || coachAnswer) && (
                 <div className="coach-panel">
                   {coachEval && <ScoreBlock data={coachEval} title="当前回答点评" />}
                   {coachFollowups && (
@@ -1080,6 +1233,7 @@ export default function AIInterview() {
                     : ''
               const title = preview || companyDept || `会话 ${idx + 1}`
               const handleView = (e) => { e?.stopPropagation(); viewSession(s) }
+              const handleContinue = (e) => { e?.stopPropagation(); continueSession(s) }
               const handleDelete = (e) => { e?.preventDefault(); e?.stopPropagation(); deleteSession(e, s) }
               return (
                 <li key={s.id ?? s.sessionId ?? idx} className="history-item">
@@ -1096,6 +1250,11 @@ export default function AIInterview() {
                       <span className="history-preview" title={q || title}>{preview ? `${preview}${q.length > 40 ? '...' : ''}` : title}</span>
                       <span className="history-arrow">查看 →</span>
                     </div>
+                    {!s.endedAt && (
+                      <button type="button" className="btn-secondary btn-sm history-continue" onClick={handleContinue}>
+                        继续
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="history-delete"
@@ -1120,6 +1279,9 @@ export default function AIInterview() {
                 <div className="session-detail-header">
                   <h3>会话详情</h3>
                   <span className="session-detail-actions">
+                    {viewingSession && !viewingSession.endedAt && (
+                      <button type="button" className="btn-secondary btn-sm" onClick={(ev) => { ev.stopPropagation(); continueSession(viewingSession); }}>继续面试</button>
+                    )}
                     {(viewingSession?.sessionId || viewingSession?.id != null) && (
                       <button type="button" className="btn-delete-session" onClick={(ev) => { ev.stopPropagation(); deleteSession(ev, viewingSession); }}>删除</button>
                     )}
@@ -1153,6 +1315,7 @@ export default function AIInterview() {
                         )}
                       </>
                     )}
+                    <TurnList turns={viewingTurns} />
                     <h4>问答记录</h4>
                     {(viewingSession.messages || []).length > 0 ? (
                       (viewingSession.messages || []).map((m, i) => (

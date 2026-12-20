@@ -178,17 +178,20 @@ export const api = {
       reader.releaseLock()
     }
   },
-  chatSession: (sessionId, userMessage, questions, resume, company, department, turnId) =>
+  createInterviewSession: (payload) =>
+    request('/interviews/sessions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getInterviewTurns: (sessionId) =>
+    request(`/interviews/chat-sessions/${encodeURIComponent(sessionId)}/turns`),
+  chatSession: (sessionId, userMessage, turnId) =>
     request('/interviews/chat-session', {
       method: 'POST',
       body: JSON.stringify({
         turnId: turnId || '',
         sessionId,
         userMessage,
-        questions: questions || '',
-        resume: resume || '',
-        company: company || '',
-        department: department || '',
       }),
     }),
   retrySessionReport: (sessionId) =>

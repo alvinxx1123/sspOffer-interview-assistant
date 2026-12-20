@@ -9,6 +9,7 @@ import com.interview.assistant.model.AgentStateGraph;
 import com.interview.assistant.model.InterviewPlan;
 import com.interview.assistant.model.InterviewState;
 import com.interview.assistant.model.InterviewState.Mode;
+import com.interview.assistant.model.InterviewState.UserIntent;
 import dev.langchain4j.data.message.AiMessage;
 import com.interview.assistant.repository.AgentRunTraceRepository;
 import com.interview.assistant.repository.InterviewChatMessageRepository;
@@ -43,6 +44,7 @@ public class InterviewChatService {
     private final InterviewPlanService interviewPlanService;
     private final InterviewFlowPolicyService interviewFlowPolicyService;
     private final InterviewerOrchestratorService interviewerOrchestratorService;
+    private final InterviewTurnService turnService;
 
     /** sessionId -> 会话上下文（含记忆和面试背景） */
     private final Map<String, InterviewSession> sessions = new ConcurrentHashMap<>();
@@ -54,7 +56,8 @@ public class InterviewChatService {
                                SkillPackService skillPackService,
                                InterviewPlanService interviewPlanService,
                                InterviewFlowPolicyService interviewFlowPolicyService,
-                               InterviewerOrchestratorService interviewerOrchestratorService) {
+                               InterviewerOrchestratorService interviewerOrchestratorService,
+                               InterviewTurnService turnService) {
         this.sessionRepository = sessionRepository;
         this.messageRepository = messageRepository;
         this.traceRepository = traceRepository;
@@ -63,6 +66,34 @@ public class InterviewChatService {
         this.interviewPlanService = interviewPlanService;
         this.interviewFlowPolicyService = interviewFlowPolicyService;
         this.interviewerOrchestratorService = interviewerOrchestratorService;
+        this.turnService = turnService;
+    }
+
+    @Transactional
+    public InterviewChatSession createSessionSnapshot(String sessionId, String questions, String resume, Long resumeId,
+                                                      String company, String department, String position,
+                                                      String interviewStage, String interviewMode) {
+        if (sessionId == null || sessionId.isBlank()) {
+            throw new IllegalArgumentException("sessionId 不能为空");
+        }
+        InterviewChatSession existing = sessionRepository.findBySessionId(sessionId).orElse(null);
+        if (existing != null) return existing;
+        InterviewChatSession snapshot = new InterviewChatSession();
+        snapshot.setSessionId(sessionId);
+        snapshot.setQuestions(questions != null ? questions : "");
+        snapshot.setResume(resume != null && resume.length() > 5000 ? resume.substring(0, 5000) + "..." : resume);
+        snapshot.setResumeId(resumeId);
+        snapshot.setCompany(company);
+        snapshot.setDepartment(department);
+        snapshot.setPosition(position);
+        snapshot.setInterviewStage(interviewStage);
+        snapshot.setInterviewMode(interviewMode != null && !interviewMode.isBlank() ? interviewMode : "FORMAL");
+        InterviewPlan plan = interviewPlanService.buildPlan(company, department, resume, questions);
+        InterviewState state = interviewFlowPolicyService.initializeState(sessionId, plan);
+        snapshot.setPlanJson(interviewPlanService.toJson(plan));
+        snapshot.setStateJson(interviewPlanService.toStateJson(state));
+        snapshot.setCurrentQuestionOrder(state.getCurrentQuestionOrder());
+        return sessionRepository.save(snapshot);
     }
 
     public String chat(String sessionId, String userMessage, String questions, String resume, String company, String department) {
@@ -131,6 +162,7 @@ public class InterviewChatService {
             persistMessage(sessionId, userMessage, text, session.questions, session.resume,
                     session.company, session.department, session.plan, state.getCurrentQuestionOrder(), state,
                     effectiveTurnId);
+            recordTurn(sessionId, effectiveTurnId, session.plan, userMessage, result);
             session.state = state;
             session.currentQuestionOrder = state.getCurrentQuestionOrder();
             session.memory.add(UserMessage.from(userMessage));
@@ -157,6 +189,7 @@ public class InterviewChatService {
                     : cached != null ? cached.questions : formatQuestions(input.plan());
             persistMessage(sessionId, input.userMessage(), done.reply(), questions, input.resume(),
                     input.company(), input.department(), input.plan(), state.getCurrentQuestionOrder(), state, null);
+            recordTurn(sessionId, null, input.plan(), input.userMessage(), done);
             sessions.remove(sessionId);
         });
         InterviewState finalState = result.state();
@@ -181,10 +214,25 @@ public class InterviewChatService {
         return null;
     }
 
+    private void recordTurn(String sessionId, String turnId, InterviewPlan plan, String userMessage,
+                            InterviewerOrchestratorService.OrchestratorResult result) {
+        if (turnService == null || result == null || result.state() == null) return;
+        if (result.state().getLastUserIntent() != UserIntent.ANSWER) return;
+        int order = result.answeredQuestionOrder();
+        if (order <= 0) order = result.state().getCurrentQuestionOrder();
+        String question = interviewerOrchestratorService.summarizeCurrentQuestion(plan, order);
+        turnService.record(sessionId, turnId, order, question, userMessage, result.reply(),
+                result.assessment(), false);
+    }
+
     private String formatQuestions(InterviewPlan plan) {
         return plan == null ? "" : plan.getItems().stream()
                 .map(item -> item.getOrder() + ". " + item.getQuestion())
                 .collect(java.util.stream.Collectors.joining("\n"));
+    }
+
+    public List<com.interview.assistant.entity.InterviewTurn> listTurns(String sessionId) {
+        return turnService != null ? turnService.list(sessionId) : List.of();
     }
 
     public AgentRunState pendingRunState(String traceId) {
@@ -317,6 +365,7 @@ public class InterviewChatService {
             sessions.remove(sessionId);
             sessionRepository.delete(s);
             if (traceRepository != null) traceRepository.deleteBySessionId(sessionId);
+            if (turnService != null) turnService.deleteBySession(sessionId);
             interviewerOrchestratorService.deletePendingRunsBySession(sessionId);
         });
     }
@@ -327,6 +376,7 @@ public class InterviewChatService {
             sessions.remove(s.getSessionId());
             sessionRepository.delete(s);
             if (traceRepository != null) traceRepository.deleteBySessionId(s.getSessionId());
+            if (turnService != null) turnService.deleteBySession(s.getSessionId());
             interviewerOrchestratorService.deletePendingRunsBySession(s.getSessionId());
         });
     }
@@ -371,6 +421,12 @@ public class InterviewChatService {
         }
         if (resume != null && !resume.isBlank()) {
             system.append("\n\n【候选人简历】\n").append(resume.length() > 2000 ? resume.substring(0, 2000) + "..." : resume);
+        }
+        if (company != null && !company.isBlank()) {
+            system.append("\n\n【本场目标】\n公司：").append(company)
+                    .append("\n部门：").append(department != null ? department : "")
+                    .append("\n岗位：").append(existing != null && existing.getPosition() != null ? existing.getPosition() : "")
+                    .append("\n面试阶段：").append(existing != null && existing.getInterviewStage() != null ? existing.getInterviewStage() : "");
         }
         MessageWindowChatMemory memory = MessageWindowChatMemory.withMaxMessages(MAX_RESTORE_MESSAGES);
         InterviewPlan plan = null;

@@ -251,6 +251,46 @@ public class InterviewController {
 
 
 
+    /** 创建面试会话快照，后续每轮只依赖 sessionId 与 turnId。 */
+    @PostMapping("/sessions")
+    public ResponseEntity<?> createInterviewSession(@RequestBody Map<String, String> request) {
+        String sessionId = request != null ? request.get("sessionId") : null;
+        String questions = request != null ? request.getOrDefault("questions", "") : "";
+        String resume = request != null ? request.getOrDefault("resume", "") : "";
+        String company = request != null ? request.getOrDefault("company", "") : "";
+        String department = request != null ? request.getOrDefault("department", "") : "";
+        String position = request != null ? request.getOrDefault("position", "") : "";
+        String stage = request != null ? request.getOrDefault("stage", "") : "";
+        String mode = request != null ? request.getOrDefault("mode", "FORMAL") : "FORMAL";
+        Long resumeId = null;
+        if (request != null && request.get("resumeId") != null && !request.get("resumeId").isBlank()) {
+            try {
+                resumeId = Long.parseLong(request.get("resumeId"));
+            } catch (NumberFormatException ignored) {
+                // 忽略无效简历 ID，不阻塞创建会话。
+            }
+        }
+        if (sessionId == null || sessionId.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "sessionId 不能为空"));
+        }
+        try {
+            InterviewChatSession snapshot = interviewChatService.createSessionSnapshot(sessionId, questions, resume,
+                    resumeId, company, department, position, stage, mode);
+            MappingJacksonValue wrapper = new MappingJacksonValue(snapshot);
+            wrapper.setSerializationView(InterviewChatSession.Views.Detail.class);
+            return ResponseEntity.ok(wrapper);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /** 逐题问答记录，供复盘页和逐题报告使用。 */
+    @GetMapping("/chat-sessions/{sessionId}/turns")
+    public ResponseEntity<?> listInterviewTurns(@PathVariable String sessionId) {
+        if (interviewChatService.getSession(sessionId) == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok(interviewChatService.listTurns(sessionId));
+    }
+
     // --------- 多 Agent：答疑 / 追问 / 教练评分 ---------
 
     @PostMapping("/coach/answer")

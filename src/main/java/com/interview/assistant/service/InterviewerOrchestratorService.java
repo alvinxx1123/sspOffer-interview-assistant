@@ -178,7 +178,11 @@ public class InterviewerOrchestratorService {
             }
             executeStep(context, step);
             if (step == AgentStep.COMPLETE_RUN) {
-                OrchestratorResult result = new OrchestratorResult(context.reply, currentState(context), context.runState);
+                int answeredOrder = context.baseState != null
+                        ? context.baseState.getCurrentQuestionOrder()
+                        : currentState(context).getCurrentQuestionOrder();
+                OrchestratorResult result = new OrchestratorResult(context.reply, currentState(context),
+                        context.runState, context.assessment, answeredOrder);
                 beforeCompletion.accept(result);
                 if (pendingRuns.remove(context.traceId) != null) {
                     runContextStore.delete(context.traceId);
@@ -809,5 +813,30 @@ public class InterviewerOrchestratorService {
 
     record ResumeInput(String userMessage, String resume, String company, String department, InterviewPlan plan) {}
 
-    public record OrchestratorResult(String reply, InterviewState state, AgentRunState runState) {}
+    public static final class OrchestratorResult {
+        private final String reply;
+        private final InterviewState state;
+        private final AgentRunState runState;
+        private final InterviewTurnAssessment assessment;
+        private final int answeredQuestionOrder;
+
+        public OrchestratorResult(String reply, InterviewState state, AgentRunState runState) {
+            this(reply, state, runState, null, 0);
+        }
+
+        public OrchestratorResult(String reply, InterviewState state, AgentRunState runState,
+                                  InterviewTurnAssessment assessment, int answeredQuestionOrder) {
+            this.reply = reply;
+            this.state = state;
+            this.runState = runState;
+            this.assessment = assessment;
+            this.answeredQuestionOrder = answeredQuestionOrder;
+        }
+
+        public String reply() { return reply; }
+        public InterviewState state() { return state; }
+        public AgentRunState runState() { return runState; }
+        public InterviewTurnAssessment assessment() { return assessment; }
+        public int answeredQuestionOrder() { return answeredQuestionOrder; }
+    }
 }

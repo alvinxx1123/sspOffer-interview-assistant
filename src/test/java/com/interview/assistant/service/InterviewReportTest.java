@@ -36,7 +36,7 @@ class InterviewReportTest {
 
     @Test
     void firstSessionComparisonShouldNotClaimImprovement() throws Exception {
-        InterviewCoachingService coaching = new InterviewCoachingService(null, null, null, null, null);
+        InterviewCoachingService coaching = new InterviewCoachingService(null, null, null, null, null, null);
         ObjectNode current = new ObjectMapper().createObjectNode();
         current.put("overall", 80);
         current.set("scores", new ObjectMapper().createObjectNode().put("depth", 8));

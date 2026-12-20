@@ -3,9 +3,11 @@ package com.interview.assistant.service;
 import com.interview.assistant.capability.ResumeGroundingCapability;
 import com.interview.assistant.entity.InterviewChatMessage;
 import com.interview.assistant.entity.InterviewChatSession;
+import com.interview.assistant.entity.InterviewTurn;
 import com.interview.assistant.model.AgentRuntimeOptions;
 import com.interview.assistant.model.InterviewPlan;
 import com.interview.assistant.model.InterviewState;
+import com.interview.assistant.model.InterviewTurnAssessment;
 import com.interview.assistant.repository.AgentRunTraceRepository;
 import com.interview.assistant.repository.InterviewChatMessageRepository;
 import com.interview.assistant.repository.InterviewChatSessionRepository;
@@ -35,6 +37,7 @@ class InterviewChatServiceTest {
     private AgentRunTraceRepository traceRepository;
     private int deletedTraceSessions;
     private CapturingCoachingService coachingService;
+    private CapturingTurnService turnService;
     private ScriptedOrchestrator orchestrator;
     private InterviewPlanService planService;
     private InterviewFlowPolicyService flowPolicy;
@@ -57,12 +60,14 @@ class InterviewChatServiceTest {
             return defaultValue(method.getReturnType());
         });
         coachingService = new CapturingCoachingService();
+        turnService = new CapturingTurnService();
         orchestrator = new ScriptedOrchestrator();
         planService = new InterviewPlanService(new ResumeGroundingCapability());
         flowPolicy = new InterviewFlowPolicyService();
 
         service = new InterviewChatService(sessionRepository, messageRepository, traceRepository,
-                coachingService, new SkillPackService(new SkillRegistryService()), planService, flowPolicy, orchestrator);
+                coachingService, new SkillPackService(new SkillRegistryService()), planService, flowPolicy, orchestrator,
+                turnService);
     }
 
     @Test
@@ -84,6 +89,27 @@ class InterviewChatServiceTest {
         assertEquals(1, orchestrator.inputs.get(0).size());
         assertEquals(1, orchestrator.inputs.get(1).size(), "失败的重试不能把同一条回答加入上下文两次");
         assertEquals(2, messages.get("s1").size(), "成功的一轮只保存一组问答");
+        assertEquals(1, turnService.turns.size(), "失败重试只产生一个有效问答轮次");
+        assertEquals("我解决了消息重试问题", turnService.turns.get(0).getAnswer());
+    }
+
+    @Test
+    void createSnapshotShouldPersistQuestionsAndTarget() {
+        InterviewChatSession snapshot = service.createSessionSnapshot("snap-1", "1. 第一题", "我的简历",
+                9L, "腾讯", "WXG", "后端开发", "一面", "FORMAL");
+
+        assertEquals("snap-1", snapshot.getSessionId());
+        assertEquals("我的简历", snapshot.getResume());
+        assertEquals("WXG", snapshot.getDepartment());
+        assertEquals("后端开发", snapshot.getPosition());
+        assertEquals("一面", snapshot.getInterviewStage());
+        assertEquals("FORMAL", snapshot.getInterviewMode());
+        assertEquals(9L, snapshot.getResumeId());
+        assertTrue(snapshot.getPlanJson().contains("第一题"));
+        assertTrue(snapshot.getStateJson().contains("snap-1"));
+        assertEquals(snapshot.getId(),
+                service.createSessionSnapshot("snap-1", "1. 另一题", "", null, "", "", "", "", "QUICK").getId(),
+                "重复创建同一 session 不应覆盖已有快照");
     }
 
     @Test
@@ -165,6 +191,7 @@ class InterviewChatServiceTest {
         service.deleteSession("s1");
 
         assertEquals(1, deletedTraceSessions);
+        assertEquals(1, turnService.deletedSessions);
         assertEquals(1, orchestrator.pendingRunsDeleted);
         assertTrue(messages.getOrDefault("s1", List.of()).isEmpty());
     }
@@ -232,11 +259,42 @@ class InterviewChatServiceTest {
         Object handle(Object proxy, java.lang.reflect.Method method, Object[] args);
     }
 
+    private static class CapturingTurnService extends InterviewTurnService {
+        private final List<InterviewTurn> turns = new ArrayList<>();
+        private int deletedSessions;
+
+        CapturingTurnService() {
+            super(null);
+        }
+
+        @Override
+        public InterviewTurn record(String sessionId, String turnId, int questionOrder, String question,
+                                    String answer, String assistantReply, InterviewTurnAssessment assessment,
+                                    boolean hintUsed) {
+            InterviewTurn turn = new InterviewTurn();
+            turn.setId((long) turns.size() + 1);
+            turn.setSessionId(sessionId);
+            turn.setTurnId(turnId);
+            turn.setQuestionOrder(questionOrder);
+            turn.setQuestion(question);
+            turn.setAnswer(answer);
+            turn.setAssistantReply(assistantReply);
+            turns.add(turn);
+            return turn;
+        }
+
+        @Override
+        public void deleteBySession(String sessionId) {
+            deletedSessions++;
+            turns.clear();
+        }
+    }
+
     private static class CapturingCoachingService extends InterviewCoachingService {
         private int reportCalls;
 
         CapturingCoachingService() {
-            super(null, null, null, null, null);
+            super(null, null, null, null, null, null);
         }
 
         @Override

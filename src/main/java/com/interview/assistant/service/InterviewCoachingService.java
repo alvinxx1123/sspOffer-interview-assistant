@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.assistant.entity.InterviewChatMessage;
 import com.interview.assistant.entity.InterviewChatSession;
+import com.interview.assistant.entity.InterviewTurn;
 import com.interview.assistant.repository.InterviewChatMessageRepository;
 import com.interview.assistant.repository.InterviewChatSessionRepository;
 import dev.langchain4j.model.chat.ChatLanguageModel;
@@ -41,6 +42,7 @@ public class InterviewCoachingService {
     private final InterviewChatMessageRepository messageRepository;
     private final SkillPackService skillPackService;
     private final InterviewScoringAgentService interviewScoringAgentService;
+    private final InterviewTurnService interviewTurnService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -48,12 +50,14 @@ public class InterviewCoachingService {
                                    InterviewChatSessionRepository sessionRepository,
                                    InterviewChatMessageRepository messageRepository,
                                    SkillPackService skillPackService,
-                                   InterviewScoringAgentService interviewScoringAgentService) {
+                                   InterviewScoringAgentService interviewScoringAgentService,
+                                   InterviewTurnService interviewTurnService) {
         this.coachModel = coachModel;
         this.sessionRepository = sessionRepository;
         this.messageRepository = messageRepository;
         this.skillPackService = skillPackService;
         this.interviewScoringAgentService = interviewScoringAgentService;
+        this.interviewTurnService = interviewTurnService;
     }
 
     public interface ChineseRewriteAgent {
@@ -163,16 +167,13 @@ public class InterviewCoachingService {
         if (s == null) return;
 
         List<InterviewChatMessage> msgs = messageRepository.findBySession_IdOrderBySortOrderAscIdAsc(s.getId());
-        if (msgs == null || msgs.isEmpty()) {
-            s.setReportSummary("尚无有效作答，未生成评分。");
-            s.setReportStatus(REPORT_INSUFFICIENT);
-            s.setReportError(null);
-            sessionRepository.save(s);
-            return;
-        }
-
-        String transcript = buildSessionTranscript(msgs);
+        List<InterviewTurn> turns = interviewTurnService != null
+                ? interviewTurnService.list(sessionId) : List.of();
+        String transcript = !turns.isEmpty()
+                ? interviewTurnService.buildTranscript(turns)
+                : (msgs != null ? buildSessionTranscript(msgs) : "");
         if (transcript.isBlank()) {
+            s.setReportSummary("尚无有效作答，未生成评分。");
             s.setReportStatus(REPORT_INSUFFICIENT);
             s.setReportError(null);
             sessionRepository.save(s);
@@ -204,6 +205,9 @@ public class InterviewCoachingService {
         int delta = overall - mean;
 
         ObjectNode reportNode = normalizeEvaluationToChinese(eval);
+        if (turns != null && !turns.isEmpty()) {
+            reportNode.set("turns", objectMapper.valueToTree(turns));
+        }
         reportNode.set("comparison", buildHistoryComparison(reportNode, history, sessionId, mean, delta, n));
         String reportJson = toJson(reportNode);
 
@@ -366,8 +370,10 @@ public class InterviewCoachingService {
     private JsonNode buildHistoryAdvice(ObjectNode currentReport, ObjectNode dimensionDelta, int meanOverall, int deltaOverall) {
         try {
             String historySkill = skillPackService.getPromptAddendum("history-comparison-skill");
+            ObjectNode adviceInput = currentReport.deepCopy();
+            adviceInput.remove("turns");
             String json = historyComparisonAdviceAgent().analyze(
-                    toJson(currentReport),
+                    toJson(adviceInput),
                     toJson(dimensionDelta),
                     String.valueOf(meanOverall),
                     String.valueOf(currentReport.path("overall").asInt(0)),
